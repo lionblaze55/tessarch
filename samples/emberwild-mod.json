@@ -1,0 +1,182 @@
+{
+  "format": "tessarch-mod",
+  "api": 2,
+  "id": "emberwild",
+  "name": "Emberwild",
+  "version": "1.0.0",
+  "author": "Tessarch samples",
+  "description": "Adds two tribes, a new unit, a new tech and a new terrain. A good file to copy when making your own.",
+  "content": {
+    "terrains": {
+      "ashfield": {
+        "name": "Ash field",
+        "land": true,
+        "color": "#7a6a62",
+        "gen": {
+          "on": "field",
+          "chance": 0.08
+        }
+      }
+    },
+    "techs": {
+      "pyromancy": {
+        "name": "Pyromancy",
+        "tier": 3,
+        "requires": "archery",
+        "desc": "Train flame throwers."
+      }
+    },
+    "units": {
+      "flamer": {
+        "name": "Flame thrower",
+        "tech": "pyromancy",
+        "hp": 10,
+        "atk": 3,
+        "def": 1,
+        "mv": 1,
+        "rng": 2,
+        "cost": 6,
+        "skills": [
+          "charge",
+          "blast"
+        ],
+        "art": {
+          "weapon": "staff",
+          "polys": [
+            {
+              "c": "#ff8a2a",
+              "p": [
+                8,
+                -38,
+                13,
+                -38,
+                10.5,
+                -48
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "tribes": {
+      "cindermaw": {
+        "name": "Cindermaw",
+        "color": "#ff6a1f",
+        "color2": "#3d1608",
+        "skin": "#c88e68",
+        "desc": "Volcano cultists who start with archery. Fire is their answer to everything.",
+        "startTech": "archery",
+        "startUnit": "warrior",
+        "perks": {
+          "startStars": 1,
+          "freeTechs": [
+            "hunting"
+          ]
+        },
+        "climate": {
+          "ground": "#8c6f5a",
+          "forest": "#b5502a",
+          "trunk": "#332019",
+          "mountain": "#4a3a38",
+          "snow": "#ff9a3c",
+          "mods": {
+            "mountain": 1.5,
+            "crop": 0.5
+          }
+        },
+        "art": {
+          "hat": "horned",
+          "tree": "dead",
+          "house": "tower"
+        },
+        "cities": [
+          "Cindermaw",
+          "Pyrrha",
+          "Soot",
+          "Kiln",
+          "Brimstone",
+          "Calder",
+          "Tinder",
+          "Ignis"
+        ]
+      },
+      "bloomkin": {
+        "name": "Bloomkin",
+        "color": "#e85c9c",
+        "color2": "#5c1a44",
+        "skin": "#b7d48c",
+        "desc": "Moss people whose roots run deep. They gain a free warrior at the start, and defend forests well.",
+        "startTech": "cultivation",
+        "startUnit": "warrior",
+        "perks": {
+          "startUnits": [
+            "warrior"
+          ],
+          "freeTechs": [
+            "archery"
+          ]
+        },
+        "climate": {
+          "ground": "#9fce7e",
+          "forest": "#e07fb4",
+          "trunk": "#50704a",
+          "mountain": "#7e9a78",
+          "snow": "#ffe1f0",
+          "mods": {
+            "forest": 1.6,
+            "fruit": 1.5
+          }
+        },
+        "art": {
+          "tree": "blossom",
+          "house": "dome",
+          "headPolys": [
+            {
+              "c": "primary",
+              "p": [
+                -6,
+                -33,
+                0,
+                -44,
+                6,
+                -33
+              ]
+            },
+            {
+              "c": "secondary",
+              "p": [
+                -9,
+                -36,
+                -2,
+                -40,
+                -3,
+                -33
+              ]
+            },
+            {
+              "c": "secondary",
+              "p": [
+                9,
+                -36,
+                2,
+                -40,
+                3,
+                -33
+              ]
+            }
+          ]
+        },
+        "cities": [
+          "Bloomhollow",
+          "Petalis",
+          "Fernwick",
+          "Moss Hill",
+          "Rootsby",
+          "Thistledown",
+          "Clover",
+          "Sorrel"
+        ]
+      }
+    }
+  }
+}
