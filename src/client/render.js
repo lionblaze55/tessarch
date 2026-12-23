@@ -5,7 +5,7 @@
   const HW = A.HW, HH = A.HH;
   let cv, g, dpr = 1, W = 0, H = 0;
   const cam = R.cam = { x: 0, y: 0, z: 1 };
-  R.S = null; R.viewer = 0; R.sel = null; R.reach = null; R.targets = null;
+  R.S = null; R.viewer = 0; R.sel = null; R.reach = null; R.targets = null; R.hint = null;
   R.fx = []; R.unitAnim = {}; R.onTap = null; R.reduce = false; R.demo = false;
   R.ufx = {}; R.tfx = {};
   let dirty = true, running = false, lastFrame = 0, idleOnly = false;
@@ -50,8 +50,15 @@
     if (z) cam.z = z;
     clampCam(); dirty = true;
   };
-  R.panTo = function (x, y) {
+  // Where a tile is on screen, in pixels from the top left of the map
+  R.screenAt = function (x, y) {
     const [sx, sy] = toScreen(x, y);
+    return { x: W / 2 + (sx - cam.x) * cam.z, y: H / 2 + (sy - cam.y) * cam.z };
+  };
+  // Glides the camera until the tile sits at a point of the screen, given as fractions of it. The middle by default.
+  R.panTo = function (x, y, atX, atY) {
+    let [sx, sy] = toScreen(x, y);
+    if (atX !== undefined) { sx -= (atX - 0.5) * W / cam.z; sy -= (atY - 0.5) * H / cam.z; }
     const sc = R.reduce ? 1 : 0.2;
     R._pan = { x: sx, y: sy, k: sc };
     dirty = true;
@@ -593,6 +600,19 @@
       }
       if (R.targets.length) dirty = true;
     }
+    if (R.hint) drawHint(now);
+  }
+  // The tutorial's pointer: a gold ring on the tile and an arrow bobbing above it
+  function drawHint(now) {
+    const [sx, sy] = toScreen(R.hint.x, R.hint.y);
+    const k = R.reduce ? 0 : now / 260;
+    g.strokeStyle = '#ffc83d'; g.lineWidth = 4;
+    diamond(sx, sy, 0.94 + Math.sin(k) * 0.05); g.stroke();
+    const y = sy - 74 + Math.sin(k) * 6;
+    g.beginPath(); g.moveTo(sx, y + 20); g.lineTo(sx - 15, y); g.lineTo(sx - 6, y); g.lineTo(sx - 6, y - 16); g.lineTo(sx + 6, y - 16); g.lineTo(sx + 6, y); g.lineTo(sx + 15, y); g.closePath();
+    g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#3a2600'; g.stroke();
+    g.fillStyle = '#ffc83d'; g.fill();
+    if (!R.reduce) dirty = true;
   }
 
   function drawCityLabels(vis, isExplored) {

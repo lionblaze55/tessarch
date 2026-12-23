@@ -8,31 +8,21 @@ for (const f of require('./manifest').core) require(path.join(root, 'src', f));
 const T = globalThis.T, c = T.BASE.content;
 const NOTE = '<!-- Written by tools/wiki-tables.js from src/core/rules.js. Change the rules, then run the tool. -->\n';
 
-// What a tribe's perks mean, in words
-function perks(t) {
-  const p = t.perks || {}, out = [];
-  if (t.startUnit && t.startUnit !== 'warrior') out.push(`starts with ${/^[aeiou]/i.test(c.units[t.startUnit].name) ? 'an' : 'a'} ${c.units[t.startUnit].name.toLowerCase()}`);
-  if (p.startStars) out.push(`${p.startStars > 0 ? '+' : '−'}${Math.abs(p.startStars)} stars at the start`);
-  if (p.techDiscount) out.push(`every technology costs ${p.techDiscount} star less`);
-  for (const [u, n] of Object.entries(p.trainDiscount || {})) out.push(`${c.units[u].name.toLowerCase()}s cost ${n} star less`);
-  for (const [u, o] of Object.entries(p.unitOverrides || {})) out.push(`stronger ${c.units[u].name.toLowerCase()}s (${Object.entries(o).map(([k, v]) => `${{ def: 'defence', atk: 'attack', hp: 'health', mv: 'movement' }[k] || k} ${v}`).join(', ')})`);
-  if (p.waterBias) out.push('more coast in its homeland');
-  return out.length ? out.join('; ') : 'none';
-}
-
+T.db = T.buildDB([]);
 const tribes = Object.values(c.tribes);
+const facts = t => Object.fromEntries(T.tribeFacts(t));
 fs.writeFileSync(path.join(root, 'docs/Tribes.md'), `# Tribes
 
 ${NOTE}
-All ${tribes.length} tribes are available from the start. A tribe decides your first technology, your first unit, what your
-homeland looks like and which resources are common there. Every tribe's capital can reach level 2 with one cheap
-technology.
+A tribe decides your first technology, your first unit, what your homeland looks like and which resources are common
+there. Every tribe's capital can reach level 2 with one cheap technology at most. Solmere is the easiest to learn with
+and Vorn the hardest.
 
-| Tribe | Starts with | Extras |
+| Tribe | Starts with | Special |
 |---|---|---|
-${tribes.map(t => `| **${t.name}** | ${c.techs[t.startTech].name} | ${perks(t)[0].toUpperCase() + perks(t).slice(1)} |`).join('\n')}
+${tribes.map(t => `| **[${t.name}](#${t.name.toLowerCase()})** | ${facts(t)['Starts with']} | ${facts(t).Special || '–'} |`).join('\n')}
 
-${tribes.map(t => `## ${t.name}\n\n${t.desc}`).join('\n\n')}
+${tribes.map(t => `## ${t.name}\n\n${t.desc}\n\n${t.play}\n\n${T.tribeFacts(t).map(([k, v]) => `- **${k}:** ${v}`).join('\n')}`).join('\n\n')}
 
 ## More tribes
 

@@ -12,7 +12,8 @@ grow, research and outlast the other tribes. A game takes about half an hour, ag
 
 ## Features
 
-- Nine tribes, all available from the start.
+- Nine tribes, each with its own homeland, first technology and strengths.
+- A five-minute tutorial for new players. If you know the game, just tap New game.
 - Multiplayer by room code and link over the internet, phone to phone on local Wi-Fi, or by passing one phone around.
 - Mods: new tribes, units, technologies and rules as plain JSON or zip files, plus a tribe creator in the game.
 - Texture packs.

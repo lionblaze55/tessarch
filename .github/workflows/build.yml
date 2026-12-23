@@ -30,7 +30,7 @@ jobs:
         run: node tools/build.js && node test/run.js quick
       - name: Game in a browser
         run: |
-          for suite in play feel editor multiplayer room polish; do node test/run.js $suite; done
+          for suite in play tutorial feel editor multiplayer room online polish; do node test/run.js $suite; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

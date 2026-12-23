@@ -7,6 +7,7 @@ const path = require('path');
 const SUITES = {
   engine: 'Rules engine, computer players, mod compatibility (no browser)',
   play: 'Art gallery and the path a player takes through a game',
+  tutorial: 'The tutorial, played by following the coach, and the ways to skip it',
   feel: 'Sound levels and animation',
   editor: 'Map editor on a phone-size screen',
   multiplayer: 'LAN hub, direct WiFi link, saves, mods, pass and play',

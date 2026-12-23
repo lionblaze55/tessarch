@@ -13,6 +13,15 @@ and open offline.
 
 Saves stay on the device you play on. To move one, see [Moving a save](#moving-a-save).
 
+## The tutorial
+
+The first time you open Tessarch, **Play the tutorial** is at the top of the menu. It is a real game on a small map, with a
+coach that points at the next thing to tap: moving, growing a city, training, claiming a village, technology and a fight.
+It takes about five minutes.
+
+If you know the game already, tap **New game** instead and it won't be offered again. You can also leave part way with
+**Skip tutorial**, and either keep playing that map or start a new game. To play it again, open **How to play**.
+
 ## Your first game
 
 1. Tap **New game**. Pick a tribe; [Solmere](Tribes.md) is a good first choice. Leave the rest as it is and tap **Start**.

@@ -134,7 +134,8 @@ A tribe is an entry in `content.tribes`, keyed by its id. Every tribe is playabl
 | `color` | Yes | Hex colour for borders, buildings, banners and clothing, such as `"#d6336c"`. |
 | `color2` | No | Darker hex colour for trim, legs and flags. Defaults to a darkened `color`. |
 | `skin` | No | Hex skin colour for figures. |
-| `desc` | No | One or two sentences shown in the tribe picker. |
+| `desc` | No | A sentence about who they are, shown in the tribe picker. |
+| `play` | No | Two or three sentences on how to play them, shown under `desc`. The picker works out the start, bonuses and common resources from the data, so there is no need to list those. |
 | `startTech` | No | A tech id the tribe starts with. Its prerequisites are not granted. |
 | `startUnit` | No | A unit id placed in the capital. Defaults to `warrior`. |
 | `perks` | No | Starting bonuses (table below). |

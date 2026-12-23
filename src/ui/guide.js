@@ -9,6 +9,7 @@
     const SKILLS = Object.entries(T.db.skills).map(([k, v]) => h('li', {}, h('b', {}, k[0].toUpperCase() + k.slice(1)), ': ' + v));
     const content = {
       play: [
+        inGame ? null : btn('Play the tutorial', () => T.Tutorial.start(), 'gold'),
         h('h3', {}, 'Your turn'),
         h('p', {}, 'Each turn you earn stars from your cities. Spend them on technology, buildings and units, then tap End turn. Every unit may move and attack once a turn.'),
         h('h3', {}, 'Using the map'),

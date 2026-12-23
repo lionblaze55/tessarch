@@ -29,11 +29,14 @@
     R.onTap = null;
     const saves = await G.listSaves();
     const latest = saves.find(s => !s.over);
+    const fresh = !saves.length && !F.prefs.seenTutorial;
     const m = h('div.screen', { id: 'menu' },
-      h('div.title', {}, h('h1', {}, 'Tess', h('span', {}, 'arch')), h('p', {}, T.db.tribeIds.length + ' tribes, all unlocked')),
+      h('div.title', {}, h('h1', {}, 'Tess', h('span', {}, 'arch')), h('p', {}, 'Turn-based strategy')),
       h('div.mainbtns', {},
         latest ? btn('Continue: ' + latest.title, () => resume(latest.id), 'gold span') : null,
-        btn('New game', showNewGame, (latest ? '' : 'gold ') + 'span'),
+        // Offered up front until someone has played, skipped it or gone straight to a game. After that it is under How to play.
+        fresh ? btn('Play the tutorial', () => T.Tutorial.start(), 'gold span') : null,
+        btn('New game', showNewGame, (latest || fresh ? '' : 'gold ') + 'span'),
         btn('Multiplayer', UI.showMulti, 'span'),
         btn('Saved games', showSaves),
         btn('Map editor', () => T.Editor.showList()),
@@ -84,16 +87,27 @@
     const n = (tr.perks || {}).growthCount || 2, res = T.db.resources[gr.resource].name.toLowerCase();
     return gr.free ? `Grows from ${n} ${res}, ready now` : `Grows from ${n} ${res} with ${T.db.techs[gr.tech].name}`;
   }
+  // Tapping a tribe shows what it is like; the button at the bottom chooses it
   function tribePicker(current, onPick, title) {
+    let id = T.db.tribes[current] ? current : T.db.tribeIds[0];
+    const about = h('div.tribe-about', { 'aria-live': 'polite' }), foot = h('div.tribe-foot', {});
+    const cards = T.db.tribeIds.map(t => h('button.tribe', { type: 'button', click: () => { id = t; paint(); } },
+      tribeImg(t), h('b', {}, T.db.tribes[t].name), T.BASE.content.tribes[t] ? null : h('span.mod', {}, 'Mod')));
+    const paint = () => {
+      const tr = T.db.tribes[id];
+      cards.forEach((c, i) => { const on = T.db.tribeIds[i] === id; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      about.replaceChildren(
+        h('h3', {}, tr.name),
+        tr.desc ? h('p', {}, tr.desc) : '',
+        tr.play ? h('p', {}, tr.play) : '',
+        h('dl.facts', {}, T.tribeFacts(tr).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))));
+      foot.replaceChildren(btn('Choose ' + tr.name, () => { s.remove(); onPick(id); }, 'gold wide'));
+    };
     const s = sheet([
       h('div.top', {}, h('h3', { style: 'flex:1' }, title || 'Choose a tribe'), iconBtn('close', () => s.remove(), 'Close')),
-      h('div.tribes', {}, T.db.tribeIds.map(id => {
-        const tr = T.db.tribes[id];
-        const isMod = !T.BASE.content.tribes[id];
-        return h('button.tribe' + (id === current ? '.sel' : ''), { type: 'button', click: () => { s.remove(); onPick(id); } }, tribeImg(id), h('b', {}, tr.name), isMod ? h('span.mod', {}, 'Mod') : null);
-      })),
-      current && T.db.tribes[current] ? h('p.small', {}, T.db.tribes[current].desc || '', ' ', growthText(T.db.tribes[current]) + '.') : null,
+      h('div.tribes', {}, cards), about, foot,
     ]);
+    paint();
   }
 
   function showNewGame() {
@@ -176,6 +190,7 @@
   async function startLocal() {
     const seats = setup.seats;
     if (!seats.some(s => s.kind === 'human')) { toast('Set at least one seat to Person.'); return; }
+    F.setPref('seenTutorial', true);
     let layout;
     try { layout = await layoutFor(setup, seats.length); } catch (e) { toast(e.message); return; }
     const S = T.newGame({
@@ -288,5 +303,5 @@
   }
 
 
-  Object.assign(UI, { showAbout, defaultSeats, layoutFor, maxSeats, playMap, randomTribeExcept, settingsCard, setup, showMenu, showSaves, showSettings, tribePicker });
+  Object.assign(UI, { showAbout, defaultSeats, layoutFor, maxSeats, playMap, randomTribeExcept, settingsCard, setup, showMenu, showNewGame, showSaves, showSettings, tribePicker });
 })();

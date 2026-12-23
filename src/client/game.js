@@ -29,7 +29,7 @@
     G.gameId = opts.gameId || S.gameId || ('g' + Date.now().toString(36));
     S.gameId = G.gameId;
     R.S = S; R.demo = false;
-    R.sel = R.reach = R.targets = null;
+    R.sel = R.reach = R.targets = R.hint = null;
     R.fx = []; R.unitAnim = {};
     const firstLocal = S.players.find(p => G.isLocal(p.id) && p.alive);
     R.viewer = G.isLocal(S.cur) ? S.cur : (firstLocal ? firstLocal.id : 0);
@@ -120,7 +120,7 @@
     const S = G.S;
     if (!S || S.over || S.players[S.cur].kind !== 'ai') return;
     let a;
-    try { a = T.aiNext(S, S.cur, G.memo); }
+    try { a = (G.scripted && G.scripted(S)) || T.aiNext(S, S.cur, G.memo); }
     catch (e) { console.error(e); a = { k: 'end', p: S.cur }; }
     const beforeSeq = lastVisible;
     const r = G.exec(a);
@@ -159,7 +159,7 @@
   function stripEnabled(m) { const c = { ...m }; delete c.enabled; return c; }
   function saveTitle() {
     const S = G.S, me = S.players[R.viewer];
-    return `${me.name}, turn ${S.turn + 1}`;
+    return S.tutorial ? 'Tutorial' : `${me.name}, turn ${S.turn + 1}`;
   }
 
   G.autosave = async function () {
