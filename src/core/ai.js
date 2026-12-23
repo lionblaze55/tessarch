@@ -1,0 +1,215 @@
+// Computer players. T.aiNext() returns one action at a time so the interface can animate each.
+(function () {
+  const T = globalThis.T;
+  const AGGR = { easy: 0.55, normal: 0.85, hard: 1.0, crazy: 1.15 };
+
+  function value(S, u) { const d = T.unitDef(S, u.o, u.t); return d.cost + 1 + (u.vet ? 3 : 0); }
+
+  function bestTarget(S, u, aggr) {
+    let best = null, bs = 0.1;
+    for (const v of T.targets(S, u)) {
+      const d = T.unitDef(S, u.o, u.t);
+      if (d.skills.includes('sway')) { const s = value(S, v) * 2; if (s > bs) { bs = s; best = v; } continue; }
+      const f = T.forecast(S, u, v);
+      if (f.dmg <= 0) continue;
+      let s = (f.dmg / v.max) * value(S, v) * aggr;
+      if (f.kills) s += value(S, v) + 2;
+      s -= (f.ret / u.max) * value(S, u) * 0.8;
+      const t = T.tile(S, v.x, v.y);
+      if (t.city) s += 2;
+      if (s > bs) { bs = s; best = v; }
+    }
+    return best;
+  }
+
+  // Goal tiles this unit should head for, with weights
+  function goals(S, u) {
+    const p = u.o, pl = S.players[p], out = [];
+    const d = T.unitDef(S, u.o, u.t);
+    for (const t of S.tiles) {
+      if (!pl.explored[T.idx(S, t.x, t.y)]) continue;
+      if (t.village) out.push({ x: t.x, y: t.y, w: 30 });
+      else if (t.city && S.cities[t.city].o !== p) out.push({ x: t.x, y: t.y, w: 24 });
+      else if (t.ruin) out.push({ x: t.x, y: t.y, w: 14 });
+    }
+    for (const v of Object.values(S.units)) {
+      if (v.o !== p && T.unitVisible(S, p, v)) out.push({ x: v.x, y: v.y, w: 8, enemy: true });
+    }
+    // The frontier of the fog
+    if (!out.length || d.mv >= 2 || T.hasSkill(S, u, 'farsight') || Object.keys(S.units).length < 6) {
+      const n = S.size;
+      for (let i = 0; i < 12; i++) {
+        const x = (S.turn * 7 + i * 13 + u.x * 3) % n, y = (S.turn * 11 + i * 5 + u.y * 3) % n;
+        if (!pl.explored[T.idx(S, x, y)]) out.push({ x, y, w: 5 });
+      }
+    }
+    return out;
+  }
+
+  function moveScore(S, u, x, y, gs, cap) {
+    let s = 0;
+    const t = T.tile(S, x, y);
+    for (const g of gs) {
+      const d = T.dist(x, y, g.x, g.y);
+      s = Math.max(s, g.w - d * 1.6);
+    }
+    if (t.village) s += 30;
+    if (t.city && S.cities[t.city].o !== u.o) s += 28;
+    if (t.ruin) s += 12;
+    // Do not block your own city when it is not under threat
+    if (t.city && S.cities[t.city].o === u.o) s -= 2;
+    const terr = T.db.terrains[t.t];
+    if (terr.defTech && T.hasTech(S, u.o, terr.defTech)) s += 1;
+    if (cap) s -= T.dist(x, y, cap.x, cap.y) * 0.02;
+    return s;
+  }
+
+  function aiEconomy(S, p, memo) {
+    const pl = S.players[p];
+    const cities = T.citiesOf(S, p);
+    const units = T.unitsOf(S, p);
+    const d = pl.difficulty;
+
+    // Tile improvements, best population for the money first
+    let best = null, bv = 0;
+    for (const t of S.tiles) {
+      if (!t.o || !S.cities[t.o] || S.cities[t.o].o !== p) continue;
+      for (const { id, def, block } of T.tileActions(S, p, t.x, t.y)) {
+        if (block || def.need.hasBuilding) continue;
+        let v = 0;
+        const pop = def.pop || 0;
+        if (pop) v = pop / Math.max(1, def.cost || 1);
+        if (def.building && T.db.buildings[def.building].popAdj) {
+          const adj = T.db.buildings[def.building].popAdj;
+          const n = T.neighbors(S, t.x, t.y).filter(([x, y]) => T.tile(S, x, y).b === adj).length;
+          v = n / Math.max(1, def.cost);
+        }
+        if (def.building === 'port') v = cities.length < 3 && !memo.port ? 0.5 : 0.08;
+        if (def.building === 'monument') v = 5;
+        if (def.building && T.db.buildings[def.building].temple) v = pl.stars > 40 ? 0.1 : 0;
+        if (id === 'clear') v = 0;
+        if (v > bv) { bv = v; best = { k: 'act', p, x: t.x, y: t.y, id }; }
+      }
+    }
+    const reserve = units.length < cities.length * 2 ? 3 : 0;
+    if (best && (T.db.actions[best.id].cost || 0) <= pl.stars - reserve) {
+      if (T.db.actions[best.id].building === 'port') memo.port = true;
+      return best;
+    }
+
+    // Research: favour what unlocks resources you already own
+    const wanted = {};
+    for (const t of S.tiles) {
+      if (!t.o || !S.cities[t.o] || S.cities[t.o].o !== p) continue;
+      for (const def of Object.values(T.db.actions)) {
+        if (def.tech && !pl.techs[def.tech] && def.need && def.need.resource && t.r === def.need.resource) wanted[def.tech] = (wanted[def.tech] || 0) + 2;
+      }
+      if (T.db.terrains[t.t].water) wanted.fishing = (wanted.fishing || 0) + 0.4;
+      if (t.t === 'mountain') wanted.climbing = (wanted.climbing || 0) + 0.4;
+    }
+    const waterShare = S.tiles.filter(t => T.db.terrains[t.t].water).length / S.tiles.length;
+    if (waterShare > 0.45) { wanted.fishing = (wanted.fishing || 0) + 6; wanted.sailing = (wanted.sailing || 0) + 3; }
+    wanted.riding = (wanted.riding || 0) + 1.2; wanted.archery = (wanted.archery || 0) + 1; wanted.smithing = (wanted.smithing || 0) + 1.5; wanted.mining = (wanted.mining || 0) + 0.8;
+    wanted.heraldry = (wanted.heraldry || 0) + 1; wanted.engineering = (wanted.engineering || 0) + 1;
+    let tb = null, tv = 0;
+    for (const id of T.db.techIds) {
+      if (!T.canResearch(S, p, id)) continue;
+      const cost = T.techCost(S, p, id);
+      if (cost > pl.stars) continue;
+      let v = (wanted[id] || 0.15) / cost;
+      // Parents of wanted techs inherit a little interest
+      for (const c of T.db.techIds) if (T.db.techs[c].requires === id && wanted[c]) v += wanted[c] * 0.4 / cost;
+      if (v > tv) { tv = v; tb = id; }
+    }
+    const army = units.length, wantArmy = Math.max(2, cities.length * (d === 'easy' ? 1.2 : 2));
+    if (tb && (army >= wantArmy * 0.6 || pl.stars > 12) && tv > 0.03) return { k: 'tech', p, id: tb };
+
+    // Training
+    const train = T.trainable(S, p).map(id => [id, T.unitDef(S, p, id)]);
+    if (army < wantArmy + Math.floor(S.turn / 4)) {
+      const opts = train.filter(([, q]) => q.cost <= pl.stars).sort((a, b) => (b[1].atk + b[1].def + b[1].mv) / Math.sqrt(b[1].cost + 1) - (a[1].atk + a[1].def + a[1].mv) / Math.sqrt(a[1].cost + 1));
+      for (const c of cities) {
+        for (const [id] of opts) if (!T.trainBlock(S, c, id)) return { k: 'train', p, c: c.id, t: id };
+      }
+    }
+    return null;
+  }
+
+  T.aiNext = function (S, p, memo) {
+    const pl = S.players[p];
+    memo.done = memo.done || {};
+    memo.moves = memo.moves || 0;
+    const aggr = AGGR[pl.difficulty] || 0.85;
+    if (++memo.moves > 120) return { k: 'end', p };
+
+    // City rewards
+    for (const c of T.citiesOf(S, p)) {
+      if (c.pending.length) {
+        const r = T.rewardFor(c.pending[0]);
+        if (r) {
+          let id = r.options[0].id;
+          if (r.options.some(o => o.id === 'walls') && !c.cap) id = 'treasury';
+          if (r.options.some(o => o.id === 'colossus') && pl.difficulty !== 'easy') id = 'colossus';
+          return { k: 'reward', p, c: c.id, id };
+        }
+      }
+    }
+
+    const cap = T.citiesOf(S, p)[0];
+    const us = T.unitsOf(S, p).sort((a, b) => a.id.localeCompare(b.id));
+    for (const u of us) {
+      if (memo.done[u.id]) continue;
+      const d = T.unitDef(S, p, u.t);
+      if (!u.vet && u.kills >= T.db.rules.vetKills) return { k: 'promote', p, u: u.id };
+      if (T.canCapture(S, u)) return { k: 'capture', p, u: u.id };
+      const t = T.tile(S, u.x, u.y);
+      if (t.ruin && !u.attacked) return { k: 'ruin', p, u: u.id };
+      if (t.r === 'whale' && pl.techs.harpooning && !u.attacked) { const b = T.actionBlock(S, p, u.x, u.y, 'whale'); if (!b) return { k: 'act', p, x: u.x, y: u.y, id: 'whale' }; }
+
+      // Upgrades at a port
+      if (d.upgrades && t.b === 'port') {
+        for (const up of d.upgrades) {
+          if ((!up.tech || pl.techs[up.tech]) && pl.stars >= up.cost + 2) return { k: 'upgrade', p, u: u.id, to: up.to };
+        }
+      }
+      // Heal friends
+      if (d.skills.includes('mend') && !u.attacked) {
+        const n = T.neighbors(S, u.x, u.y).filter(([x, y]) => { const q = T.unitAt(S, x, y); return q && q.o === p && q.hp < q.max; }).length;
+        if (n >= 1) return { k: 'healothers', p, u: u.id };
+      }
+      const tgt = bestTarget(S, u, aggr);
+      if (tgt) return { k: 'attack', p, u: u.id, v: tgt.id };
+
+      // Damaged and safe: rest
+      if (!u.moved && !u.attacked && u.hp <= u.max * 0.45 && !T.neighbors(S, u.x, u.y).some(([x, y]) => { const q = T.unitAt(S, x, y); return q && q.o !== p; })) {
+        memo.done[u.id] = true;
+        return { k: 'recover', p, u: u.id };
+      }
+
+      const reach = T.reach(S, u);
+      const keys = Object.keys(reach);
+      if (keys.length) {
+        const gs = goals(S, u);
+        let bv = moveScore(S, u, u.x, u.y, gs, cap), bk = null;
+        for (const k of keys) {
+          const n = reach[k];
+          // Do not walk onto a port unless the sea is the way forward
+          const nt = T.tile(S, n.x, n.y);
+          let v = moveScore(S, u, n.x, n.y, gs, cap) + T.rnd({ rng: (u.x * 31 + n.y * 17 + S.turn) | 0 }) * 0.4;
+          if (!d.naval && nt.b === 'port') {
+            const landGoal = gs.some(g => g.w >= 20 && T.dist(u.x, u.y, g.x, g.y) <= 6);
+            v += landGoal ? -8 : 6;
+          }
+          if (d.naval && T.db.terrains[nt.t].land) v += 4;
+          if (v > bv + 0.01) { bv = v; bk = k; }
+        }
+        if (bk) { const n = reach[bk]; return { k: 'move', p, u: u.id, x: n.x, y: n.y }; }
+      }
+      memo.done[u.id] = true;
+    }
+
+    const eco = aiEconomy(S, p, memo);
+    if (eco) return eco;
+    return { k: 'end', p };
+  };
+})();

@@ -1,0 +1,559 @@
+// The in-game interface: top and bottom bars, unit, tile and city panels, tech tree, scores, dialogs.
+(function () {
+  const T = globalThis.T, R = T.Render, A = T.Art, N = T.Net, G = T.Game, F = T.Feel;
+  const UI = T.UI;
+  const { $, app, h, btn, iconBtn, sheet, toast, confirmBox, saveFile, copyText, tribeImg, show, closeSheets, STAR } = T.UIkit;
+
+  // ---------- In-game HUD ----------
+  let hud = null;
+  function hideHud() { if (hud) { hud.remove(); hud = null; } }
+  function enterGame() {
+    show(null);
+    hideHud();
+    hud = h('div', { id: 'hud' });
+    app().append(hud);
+    R.onTap = onTap;
+    if (!$('#toasts')) app().append(h('div', { id: 'toasts' }));
+    refresh();
+    if (G.myTurn() && !document.querySelector('.handoff')) banner(G.S.cur);
+    G.tick();
+  }
+
+  let selection = null; // { x, y, mode: 'unit'|'tile' }
+
+  function clearSel() { selection = null; R.sel = R.reach = R.targets = null; R.touch(); }
+
+  function setUnitOverlay(u) {
+    const S = G.S;
+    R.sel = { x: u.x, y: u.y };
+    if (!G.myTurn() || u.o !== S.cur) { R.reach = null; R.targets = null; R.touch(); return; }
+    R.reach = T.reach(S, u);
+    R.targets = T.targets(S, u).map(v => {
+      const d = T.unitDef(S, u.o, u.t);
+      if (d.skills.includes('sway')) return { x: v.x, y: v.y, id: v.id, label: 'Sway' };
+      const f = T.forecast(S, u, v);
+      return { x: v.x, y: v.y, id: v.id, label: f.kills ? 'Kill' : '-' + f.dmg };
+    });
+    R.touch();
+  }
+
+  function onTap(x, y) {
+    const S = G.S; if (!S) return;
+    const t = T.tile(S, x, y);
+    if (!S.players[R.viewer].explored[T.idx(S, x, y)]) { clearSel(); refresh(); return; }
+    const mine = G.myTurn();
+    if (selection && selection.mode === 'unit' && mine) {
+      const u = S.units[selection.id];
+      if (u) {
+        const tg = R.targets && R.targets.find(q => q.x === x && q.y === y);
+        if (tg) { act({ k: 'attack', u: u.id, v: tg.id }, () => followUnit(u.id)); return; }
+        if (R.reach && R.reach[x + ',' + y]) { act({ k: 'move', u: u.id, x, y }, () => followUnit(u.id)); return; }
+      }
+    }
+    const here = t.u && S.units[t.u];
+    const visible = here && T.unitVisible(S, R.viewer, here);
+    if (selection && selection.x === x && selection.y === y) {
+      // A second tap on the same tile switches from the unit to the ground under it, then clears
+      if (selection.mode === 'unit') { selection = { mode: 'tile', x, y }; R.sel = { x, y }; R.reach = R.targets = null; R.touch(); F.sfx('select', F.at(x, y)); refresh(); return; }
+      F.sfx('deselect', F.at(x, y));
+      clearSel(); refresh(); return;
+    }
+    if (visible) {
+      selection = { mode: 'unit', id: here.id, x, y }; setUnitOverlay(here);
+      R.unitPop(here.id); F.unitVoice(here); F.buzz(8);
+    } else {
+      selection = { mode: 'tile', x, y }; R.sel = { x, y }; R.reach = R.targets = null; R.touch();
+      F.sfx('select', F.at(x, y));
+      if (t.city) R.tilePop(T.idx(S, x, y), 'bounce');
+    }
+    refresh();
+  }
+
+  function followUnit(id) {
+    const S = G.S;
+    const u = S.units[id];
+    if (!u) { clearSel(); refresh(); return; }
+    selection = { mode: 'unit', id, x: u.x, y: u.y };
+    setUnitOverlay(u);
+    refresh();
+  }
+
+  function act(a, then) {
+    const isGuest = G.net && G.net.role === 'guest';
+    G.submit(a);
+    // A guest waits for the host to confirm; "pendingFollow" completes the selection then.
+    if (isGuest && then) { pendingFollow = then; return; }
+    if (then) then();
+    refresh();
+  }
+  let pendingFollow = null;
+
+  function refresh() {
+    if (!hud || !G.S) return;
+    if (pendingFollow) { const f = pendingFollow; pendingFollow = null; f(); return; }
+    const S = G.S;
+    const vp = S.players[R.viewer];
+    const mine = G.myTurn();
+    const techReady = T.db.techIds.some(id => T.canResearch(S, R.viewer, id) && T.techCost(S, R.viewer, id) <= vp.stars);
+    const cur = S.players[S.cur];
+    const topbar = h('div.bar.topbar', {},
+      iconBtn('menu', showGameMenu, 'Game menu'),
+      h('div.stat.stars', {}, h('b.num', {}, STAR + ' ', h('span', { id: 'stars-val' }, String(starsShown(vp.stars))), h('em', {}, '+' + T.income(S, R.viewer))), h('span', {}, 'Stars')),
+      h('div.stat', {}, h('b.num', {}, S.mode === 'renown' ? `${S.turn + 1}/${S.maxTurns}` : S.turn + 1), h('span', {}, 'Turn')),
+      h('div.stat', {}, h('b.num', { id: 'score-val', class: scoreBump(vp.score) ? 'bump' : '' }, vp.score.toLocaleString('en-US')), h('span', {}, 'Score')),
+      iconBtn('score', showScores, 'Scores and tasks'));
+
+    const ready = mine ? T.unitsOf(S, S.cur).filter(u => !u.moved || (!u.attacked && T.targets(S, u).length)).length : 0;
+    const tip = tipFor(S, mine, ready);
+    const bottom = h('div.bottom', {},
+      tip ? h('div.tip', { role: 'status' }, h('span', {}, tip), h('button.link', { type: 'button', click: () => { F.setPref('tips', false); refresh(); } }, 'Hide tips')) : null,
+      buildPanel(),
+      h('div.bar.bottombar', {},
+        h('span', { style: 'position:relative;display:flex' }, iconBtn('tech', showTech, 'Technology'), techReady && mine ? h('span.badge', {}, '!') : null),
+        h('span', { style: 'position:relative;display:flex' }, iconBtn('next', nextUnit, 'Next ready unit'), ready ? h('span.badge.count', {}, ready) : null),
+        mine ? btn('End turn', endTurn, 'gold endturn' + (ready ? '' : ' pulse')) : (S.over ? h('div.wait', {}, 'Game over') : h('div.wait', {}, h('span.dot'), `${cur.name} is playing`)),
+        iconBtn('fit', () => R.fit(), 'Show whole map')));
+    hud.replaceChildren(topbar, bottom);
+    const panel = hud.querySelector('#panel');
+    const key = selection ? selection.mode + (selection.id || '') + ':' + selection.x + ',' + selection.y : '';
+    if (panel && key && key !== lastPanelKey) panel.classList.add('enter');
+    lastPanelKey = key;
+    if (panel) panel.querySelectorAll('.chip').forEach((c, i) => c.style.setProperty('--i', i));
+    if (SV.delta) { const d = SV.delta; SV.delta = 0; tweenStars(d); }
+  }
+  let lastPanelKey = '';
+
+  // ---------- Tips: one short hint for the next useful step, during the first turns ----------
+  function tipFor(S, mine, ready) {
+    if (!F.prefs.tips || !mine || S.turn > 3 || S.over) return null;
+    const p = S.cur, pl = S.players[p];
+    if (selection && selection.mode === 'unit' && R.reach && Object.keys(R.reach).length) return 'Tap a white marker to move there. Red outlines are enemies you can attack.';
+    // A harvest the player can pay for right now
+    for (const t of S.tiles) {
+      if (!t.r || !t.o || !S.cities[t.o] || S.cities[t.o].o !== p) continue;
+      const a = T.tileActions(S, p, t.x, t.y).find(q => !q.block && q.def.pop);
+      if (a) return `Tap the ${T.db.resources[t.r].name.toLowerCase()} inside your border and choose ${a.def.name}. Harvests grow your city.`;
+    }
+    if (ready && !selection) return 'Tap one of your units to see where it can go.';
+    if (T.db.techIds.some(id => T.canResearch(S, p, id) && T.techCost(S, p, id) <= pl.stars)) return 'You can afford a technology. Tap the button at the bottom left to choose one.';
+    const c = T.citiesOf(S, p).find(q => !T.unitAt(S, q.x, q.y) && T.trainable(S, p).some(id => !T.trainBlock(S, q, id)));
+    if (c) return 'Tap your city to train another unit.';
+    if (!ready) return 'Nothing left to do this turn. Tap End turn to collect stars and carry on.';
+    return null;
+  }
+
+  // ---------- Stars counter: counts up and down instead of jumping ----------
+  const SV = { key: null, shown: 0, target: 0, hold: false, delta: 0, raf: 0 };
+  function starsShown(actual) {
+    const key = G.gameId + ':' + R.viewer;
+    if (SV.key !== key) { SV.key = key; SV.shown = SV.target = actual; SV.hold = false; return actual; }
+    if (!SV.hold && actual !== SV.target) { SV.delta += actual - SV.target; SV.target = actual; }
+    return Math.round(SV.shown);
+  }
+  function setStarsText() { const el = document.getElementById('stars-val'); if (el) el.textContent = Math.round(SV.shown); return el; }
+  function bump(el) { if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  function tweenStars(delta) {
+    const from = SV.shown, to = SV.target, t0 = performance.now();
+    cancelAnimationFrame(SV.raf);
+    floatDelta(delta);
+    bump(document.getElementById('stars-val'));
+    const step = now => {
+      const k = Math.min(1, (now - t0) / 420);
+      SV.shown = from + (to - from) * (1 - Math.pow(1 - k, 3));
+      setStarsText();
+      if (k < 1) SV.raf = requestAnimationFrame(step);
+    };
+    SV.raf = requestAnimationFrame(step);
+  }
+  function floatDelta(delta) {
+    const el = document.getElementById('stars-val');
+    if (!el || !delta) return;
+    const r = el.getBoundingClientRect(), a = app().getBoundingClientRect();
+    const d = h('div.delta' + (delta < 0 ? '.neg' : ''), { style: `left:${r.left - a.left + r.width / 2}px;top:${r.bottom - a.top}px` }, (delta > 0 ? '+' : '') + delta);
+    app().append(d);
+    setTimeout(() => d.remove(), 1000);
+  }
+  let lastScore = { key: null, v: 0 };
+  function scoreBump(v) {
+    const key = G.gameId + ':' + R.viewer;
+    const b = lastScore.key === key && v !== lastScore.v;
+    lastScore = { key, v };
+    return b;
+  }
+
+  // ---------- Turn start: a banner, and the turn's stars fly from each city to the counter ----------
+  function banner(p, title, sub, cls) {
+    const S = G.S, pl = S.players[p];
+    document.querySelectorAll('.banner' + (cls ? '.' + cls : ':not(.tech)')).forEach(e => e.remove());
+    const b = h('div.banner' + (cls ? '.' + cls : ''), { 'aria-live': 'polite' },
+      cls ? null : tribeImg(pl.tribe, 128),
+      h('div', {}, h('b', {}, title || 'Turn ' + (S.turn + 1)), h('span', {}, sub || (S.mode === 'renown' ? `${pl.name} · ${Math.max(0, S.maxTurns - S.turn)} turns left` : pl.name))));
+    app().append(b);
+    setTimeout(() => b.remove(), cls ? 2200 : 1900);
+  }
+  G.ui.techBanner = id => { const d = T.db.techs[id]; if (d && G.S) banner(R.viewer, d.name, 'New technology', 'tech'); };
+
+  function turnStart(p) {
+    const S = G.S; if (!S || !hud) return;
+    banner(p);
+    F.sfx('yourturn'); F.buzz([15, 40, 15]);
+    const pl = S.players[p], inc = T.income(S, p);
+    if (!inc || S.turn === 0) return;
+    SV.key = G.gameId + ':' + p; SV.target = pl.stars;
+    const target = document.getElementById('stars-val');
+    cancelAnimationFrame(SV.raf); SV.delta = 0;
+    document.querySelectorAll('.delta').forEach(e => e.remove());
+    if (R.reduce || !target || !Element.prototype.animate) { SV.shown = pl.stars; setStarsText(); floatDelta(inc); return; }
+    SV.hold = true; SV.shown = pl.stars - inc; setStarsText();
+    const a = app().getBoundingClientRect(), tr = target.getBoundingClientRect();
+    const tx = tr.left - a.left + tr.width / 2, ty = tr.top - a.top + tr.height / 2;
+    let flights = T.citiesOf(S, p).map(c => ({ c, v: T.cityIncome(S, c) })).filter(q => q.v > 0);
+    flights.sort((q, w) => w.v - q.v);
+    if (flights.length > 10) { const rest = flights.slice(9).reduce((n, q) => n + q.v, 0); flights = flights.slice(0, 9); flights[8].v += rest; }
+    const extra = inc - flights.reduce((n, q) => n + q.v, 0);
+    if (!flights.length) { SV.hold = false; SV.shown = pl.stars; setStarsText(); floatDelta(inc); return; }
+    flights[flights.length - 1].v += extra;
+    let left = flights.length;
+    flights.forEach((q, i) => {
+      let [cx, cy] = R.clientOf(q.c.x, q.c.y);
+      cx = Math.max(-20, Math.min(a.width + 20, cx)); cy = Math.max(-20, Math.min(a.height + 20, cy - 30));
+      const el = h('div.flystar', {}, STAR);
+      app().append(el);
+      const midX = (cx + tx) / 2 + (cx < tx ? -40 : 40), midY = Math.min(cy, ty) - 30;
+      const anim = el.animate([
+        { transform: `translate(${cx}px,${cy}px) scale(.2)`, opacity: 0 },
+        { transform: `translate(${cx}px,${cy - 26}px) scale(1.4)`, opacity: 1, offset: 0.22 },
+        { transform: `translate(${midX}px,${midY}px) scale(1.1)`, opacity: 1, offset: 0.6 },
+        { transform: `translate(${tx}px,${ty}px) scale(.55)`, opacity: 0.9 },
+      ], { duration: 760, delay: 420 + i * 120, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' });
+      F.sfx('coin', F.at(q.c.x, q.c.y, { t: (420 + i * 120) / 1000, vol: 0.5, force: true }));
+      anim.onfinish = () => {
+        el.remove();
+        SV.shown += q.v; const t = setStarsText(); bump(t);
+        F.sfx('coin', { force: true });
+        if (--left === 0) { SV.hold = false; SV.shown = SV.target = G.S ? G.S.players[p].stars : SV.shown; setStarsText(); floatDelta(inc); }
+      };
+    });
+  }
+
+  function endTurn() {
+    clearSel();
+    F.sfx('endturn'); F.buzz(12);
+    G.submit({ k: 'end' });
+  }
+
+  // A refused tap shakes the control and buzzes
+  function denied(el, why) {
+    if (el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+    F.sfx('error'); F.buzz([25, 40, 25]);
+    toast(why || 'Not available.');
+  }
+
+  function nextUnit() {
+    const S = G.S; if (!S) return;
+    const us = T.unitsOf(S, R.viewer).filter(u => !u.moved || (!u.attacked && T.targets(S, u).length));
+    if (!us.length) { F.sfx('error'); toast('Every unit has acted.'); return; }
+    const cur = selection && selection.id;
+    const i = us.findIndex(u => u.id === cur);
+    const u = us[(i + 1) % us.length];
+    selection = { mode: 'unit', id: u.id, x: u.x, y: u.y };
+    setUnitOverlay(u);
+    R.panTo(u.x, u.y);
+    refresh();
+  }
+
+  const chip = (label, sub, click, opts) => {
+    opts = opts || {};
+    return h('button.chip' + (opts.off ? '.off' : '') + (opts.gold ? '.gold' : ''), { type: 'button', click: opts.off ? (e => denied(e.currentTarget, opts.why)) : click },
+      opts.img ? h('img', { src: opts.img, alt: '' }) : null,
+      h('span', {}, label),
+      sub !== undefined && sub !== null ? h('span.cost.num', {}, sub) : null,
+      opts.why ? h('span.why', {}, opts.why) : null);
+  };
+
+  function buildPanel() {
+    const panel = h('div', { id: 'panel' });
+    const S = G.S;
+    if (!selection) return panel;
+    const mine = G.myTurn();
+    if (selection.mode === 'unit') {
+      const u = S.units[selection.id];
+      if (!u) { selection = null; R.sel = R.reach = R.targets = null; return panel; }
+      unitPanel(panel, u, mine);
+    } else {
+      tilePanel(panel, selection.x, selection.y, mine);
+    }
+    return panel;
+  }
+
+  function unitPanel(panel, u, mine) {
+    const S = G.S;
+    const d = T.unitDef(S, u.o, u.t);
+    const tribeId = S.players[u.o].tribe;
+    panel.append(h('div.phead', {},
+      h('img', { src: A.unitIcon(u.t, tribeId, 92), alt: '' }),
+      h('div.t', {},
+        h('h3', {}, (u.vet ? 'Veteran ' : '') + d.name + (u.cargo ? ' with ' + T.unitDef(S, u.o, u.cargo).name : '')),
+        h('div.statline', {},
+          h('span', {}, 'Health ', h('b', {}, Math.ceil(u.hp) + '/' + u.max)),
+          h('span', {}, 'Attack ', h('b', {}, d.atk)),
+          h('span', {}, 'Defence ', h('b', {}, d.def)),
+          h('span', {}, 'Move ', h('b', {}, d.mv)),
+          h('span', {}, 'Range ', h('b', {}, d.rng)),
+          u.kills ? h('span', {}, 'Kills ', h('b', {}, u.kills)) : null))));
+    if (d.skills.length) panel.append(h('p.small', {}, d.skills.map(s => T.db.skills[s] ? s[0].toUpperCase() + s.slice(1) : s).join(' · ')));
+    if (!mine || u.o !== S.cur) return;
+
+    const chips = h('div.chips', {});
+    const t = T.tile(S, u.x, u.y);
+    if (T.canCapture(S, u)) chips.append(chip(t.village ? 'Claim village' : 'Capture city', null, () => act({ k: 'capture', u: u.id }, () => followUnit(u.id)), { gold: true }));
+    else if (t.village || (t.city && S.cities[t.city].o !== u.o)) chips.append(chip(t.village ? 'Claim village' : 'Capture city', null, null, { off: true, why: 'Next turn' }));
+    if (t.ruin && !u.attacked) chips.append(chip('Search ruin', null, () => act({ k: 'ruin', u: u.id }, () => followUnit(u.id)), { gold: true }));
+    if (!u.vet && u.kills >= T.db.rules.vetKills) chips.append(chip('Promote', '+' + T.db.rules.vetHp + ' health', () => act({ k: 'promote', u: u.id }, () => followUnit(u.id)), { gold: true }));
+    if (d.skills.includes('mend') && !u.attacked) chips.append(chip('Heal others', '+' + T.db.rules.healOther, () => act({ k: 'healothers', u: u.id }, () => followUnit(u.id))));
+    if (!u.moved && !u.attacked && u.hp < u.max) chips.append(chip('Recover', 'Heal', () => act({ k: 'recover', u: u.id }, () => followUnit(u.id))));
+    for (const up of d.upgrades || []) {
+      const def = T.db.units[up.to];
+      const err = T.check(S, { k: 'upgrade', p: u.o, u: u.id, to: up.to });
+      chips.append(chip('Upgrade to ' + def.name, STAR + ' ' + up.cost, () => act({ k: 'upgrade', u: u.id, to: up.to }, () => followUnit(u.id)), { off: !!err, why: err }));
+    }
+    // Harvesting from a ship, such as whales
+    for (const { id, def, block } of T.tileActions(S, u.o, u.x, u.y)) {
+      if (def.unit) chips.append(chip(def.name, def.stars ? '+' + def.stars + ' ' + STAR : null, () => act({ k: 'act', x: u.x, y: u.y, id }, () => followUnit(u.id)), { off: !!block, why: block }));
+    }
+    if (S.players[u.o].techs.devotion) chips.append(chip('Disband', '+' + Math.floor(d.cost / 2) + ' ' + STAR, () => confirmBox('Disband this unit?', 'It leaves your army for half its cost.', 'Disband', () => { act({ k: 'disband', u: u.id }); clearSel(); refresh(); }, true)));
+    if (d.skills.some(q => T.db.skills[q])) chips.append(chip('Skills', d.skills.length, () => {
+      const q = sheet([h('h3', {}, d.name), h('ul', { style: 'margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px' }, d.skills.filter(k => T.db.skills[k]).map(k => h('li', {}, h('b', {}, k[0].toUpperCase() + k.slice(1)), ': ' + T.db.skills[k]))), btn('Close', () => q.remove(), 'wide')], { center: true });
+    }));
+    chips.append(chip(t.city ? 'Open city' : 'Look at tile', null, () => { selection = { mode: 'tile', x: u.x, y: u.y }; R.sel = { x: u.x, y: u.y }; R.reach = R.targets = null; R.touch(); refresh(); }));
+    if (chips.children.length) panel.append(chips);
+  }
+
+  function tilePanel(panel, x, y, mine) {
+    const S = G.S, t = T.tile(S, x, y), terr = T.db.terrains[t.t];
+    const city = t.city && S.cities[t.city];
+    if (city) { cityPanel(panel, city, mine); return; }
+    const res = t.r && T.db.resources[t.r];
+    const build = t.b && T.db.buildings[t.b];
+    const parts = [terr.name];
+    if (res) parts.push(res.name);
+    if (build) parts.push(build.name);
+    if (t.road) parts.push(T.db.terrains[t.t].water ? 'Bridge' : 'Road');
+    if (t.village) parts.push('Free village');
+    if (t.ruin) parts.push('Ancient ruin');
+    const owner = t.o && S.cities[t.o];
+    panel.append(h('div.phead', {}, h('div.t', {},
+      h('h3', {}, parts.join(', ')),
+      h('p.small', {}, owner ? `${owner.name}, ${S.players[owner.o].name} territory` : (t.village ? 'Move a unit here and claim it next turn.' : t.ruin ? 'Move a unit here to search it.' : terr.needTech && !T.hasTech(S, R.viewer, terr.needTech) ? `Your units need ${T.db.techs[terr.needTech].name} to go here.` : 'Unclaimed land')))));
+    if (!mine) return;
+    const acts = T.tileActions(S, S.cur, x, y).filter(q => !q.def.unit);
+    if (acts.length) {
+      // Show what can be done now first, with locked ideas after
+      acts.sort((a, b) => (a.block ? 1 : 0) - (b.block ? 1 : 0));
+      panel.append(h('div.chips', {}, acts.map(({ id, def, block }) => {
+        let sub = def.cost ? STAR + ' ' + def.cost : 'Free';
+        const gain = [];
+        if (def.pop) gain.push('+' + def.pop + ' pop');
+        if (def.stars) gain.push('+' + def.stars + ' ' + STAR);
+        return chip(def.name, sub + (gain.length ? ' · ' + gain.join(' ') : ''), () => act({ k: 'act', x, y, id }, () => { selection = { mode: 'tile', x, y }; refresh(); }), { off: !!block, why: block });
+      })));
+    }
+  }
+
+  function cityPanel(panel, c, mine) {
+    const S = G.S;
+    const own = c.o === S.cur && mine;
+    const tribe = T.db.tribes[S.players[c.o].tribe];
+    const under = T.unitAt(S, c.x, c.y);
+    const besieged = under && under.o !== c.o;
+    panel.append(h('div.phead', {}, h('div.t', {},
+      h('h3', {}, c.name + (c.cap ? ', capital' : '')),
+      h('div.statline', {},
+        h('span', {}, 'Level ', h('b', {}, c.level)),
+        h('span', {}, 'Growth ', h('b', {}, c.pop + '/' + (c.level + 1))),
+        h('span', {}, 'Income ', h('b', {}, '+' + T.cityIncome(S, c))),
+        h('span', {}, 'Units ', h('b', {}, T.supported(S, c) + '/' + T.unitCap(S, c))),
+        h('span', {}, h('span.swatch', { style: `background:${tribe.color}` }), ' ', S.players[c.o].name)),
+      besieged ? h('p.small', {}, 'An enemy stands in this city. It earns nothing until they leave.') : null)));
+    if (!own) return;
+    const list = Object.keys(T.db.units).filter(id => !T.db.units[id].noTrain && !(T.db.units[id].naval));
+    list.sort((a, b) => T.unitDef(S, c.o, a).cost - T.unitDef(S, c.o, b).cost);
+    panel.append(h('div.chips', {}, list.map(id => {
+      const d = T.unitDef(S, c.o, id);
+      const block = T.trainBlock(S, c, id);
+      if (d.tech && !T.hasTech(S, c.o, d.tech)) return null;
+      return chip(d.name, STAR + ' ' + d.cost, () => { act({ k: 'train', c: c.id, t: id }); }, { img: A.unitIcon(id, S.players[c.o].tribe, 72), off: !!block, why: block });
+    })));
+  }
+
+  // ---------- Tech tree ----------
+  function showTech() {
+    const S = G.S, p = R.viewer, pl = S.players[p];
+    const db = T.db;
+    const kids = id => db.techIds.filter(q => db.techs[q].requires === id);
+    const roots = db.techIds.filter(q => !db.techs[q].requires || !db.techs[db.techs[q].requires]);
+    const s = sheet([]);
+    const inner = s.querySelector('.inner');
+    inner.classList.add('full');
+    const card = id => {
+      const def = db.techs[id], have = pl.techs[id], can = T.canResearch(S, p, id);
+      const cost = T.techCost(S, p, id), afford = cost <= pl.stars;
+      const cls = (have ? '.have' : !can ? '.lock' : afford ? '.can' : '.poor') + (id === justResearched ? '.just' : '');
+      return h('button.tech' + cls, { type: 'button', click: () => techDetail(id, () => { s.remove(); showTech(); }) },
+        h('b', {}, def.name),
+        h('span.cost.num', {}, have ? 'Known' : STAR + ' ' + cost),
+        h('span', {}, def.desc || ''));
+    };
+    const col = id => h('div.tcol', {}, card(id), kids(id).map(k => col(k)));
+    inner.append(
+      h('div.top', {}, h('h3', { style: 'flex:1' }, 'Technology'), h('b.num', { style: 'color:var(--gold)' }, STAR + ' ' + pl.stars), iconBtn('close', () => s.remove(), 'Close')),
+      h('div.techtree', {}, roots.map(r => h('div.branch', {}, h('div.troot', {}, card(r)), h('div.tkids', {}, kids(r).map(k => col(k)))))));
+    justResearched = null;
+  }
+  let justResearched = null;
+
+  function unlocksOf(id) {
+    const db = T.db, out = [];
+    for (const u of Object.values(db.units)) if (u.tech === id) out.push(u.name);
+    for (const a of Object.values(db.actions)) if (a.tech === id) out.push(a.name);
+    for (const te of Object.values(db.terrains)) { if (te.needTech === id) out.push('Move onto ' + te.name.toLowerCase()); if (te.defTech === id) out.push('Defence bonus on ' + te.name.toLowerCase()); }
+    for (const u of Object.values(db.units)) for (const up of u.upgrades || []) if (up.tech === id && !out.includes('Upgrade to ' + db.units[up.to].name)) out.push('Upgrade to ' + db.units[up.to].name);
+    return out;
+  }
+
+  function techDetail(id, after) {
+    const S = G.S, p = R.viewer, def = T.db.techs[id], pl = S.players[p];
+    const cost = T.techCost(S, p, id), can = T.canResearch(S, p, id), mine = G.myTurn() && S.cur === p;
+    const err = !mine ? 'Wait for your turn.' : pl.techs[id] ? 'You already know this.' : !can ? `Research ${(T.db.techs[def.requires] || {}).name} first.` : cost > pl.stars ? 'You need more stars.' : null;
+    const s = sheet([
+      h('h3', {}, def.name),
+      h('p', {}, def.desc || ''),
+      h('ul', { style: 'margin:0;padding-left:18px' }, unlocksOf(id).map(x => h('li', {}, x))),
+      err ? h('p.small', {}, err) : null,
+      h('div.row', {},
+        btn('Close', () => s.remove(), 'ghost grow'),
+        !pl.techs[id] ? btn(`Research for ${STAR} ${cost}`, () => { s.remove(); justResearched = id; act({ k: 'tech', id }); if (after) after(); }, 'gold grow', { disabled: !!err }) : null),
+    ], { center: true });
+    s.style.zIndex = 36;
+  }
+
+  // ---------- Scores and tasks ----------
+  function showScores() {
+    const S = G.S;
+    const rows = [...S.players].sort((a, b) => b.score - a.score);
+    const s = sheet([
+      h('div.top', {}, h('h3', { style: 'flex:1' }, 'Scoreboard'), iconBtn('close', () => s.remove(), 'Close')),
+      h('table.score', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Tribe'), h('th.r', {}, 'Cities'), h('th.r', {}, 'Score'))),
+        h('tbody', {}, rows.map(p => {
+          const met = p.id === R.viewer || S.players[R.viewer].explored[T.idx(S, (T.citiesOf(S, p.id)[0] || { x: 0 }).x, (T.citiesOf(S, p.id)[0] || { y: 0 }).y)];
+          return h('tr' + (p.id === R.viewer ? '.me' : ''), {},
+            h('td', {}, met ? tribeImg(p.tribe, 60) : null, ' ', met ? p.name : 'Unknown tribe', p.alive ? '' : ' (fallen)'),
+            h('td.r.num', {}, met ? T.citiesOf(S, p.id).length : '?'),
+            h('td.r.num', {}, met ? p.score.toLocaleString('en-US') : '?'));
+        }))),
+      h('h3', {}, 'Tasks'),
+      h('p.small', {}, 'Each one lets you raise a monument, worth 400 score and 3 population.'),
+      h('div.stack', {}, Object.entries(T.db.tasks).map(([id, task]) => h('div.item', {},
+        h('div.grow', {}, h('b', {}, task.name), h('div.small', {}, task.desc)),
+        h('b', { style: `color:${S.players[R.viewer].tasks[id] ? 'var(--mint)' : 'var(--mist)'}` }, S.players[R.viewer].tasks[id] ? 'Done' : 'Open')))),
+    ]);
+  }
+
+  // ---------- Game menu ----------
+  function showGameMenu() {
+    const net = G.net;
+    const s = sheet([
+      h('div.top', {}, h('h3', { style: 'flex:1' }, 'Game menu'), iconBtn('close', () => s.remove(), 'Close')),
+      net ? h('p.msg', {}, net.role === 'host' ? `You are hosting. ${net.conns.length} other ${net.conns.length === 1 ? 'player is' : 'players are'} connected.` : 'You are playing on the host’s game.') : null,
+      btn('Export this game to another device', () => { s.remove(); showExport(); }),
+      net && net.role === 'host' && net.code ? btn('Room code and link', () => { s.remove(); UI.showRoom(net); }) : null,
+      net && net.role === 'host' && (net.mode === 'direct' || net.mode === 'online') && T.Net.rtcAvailable() ? btn('Invite a returning player', () => { s.remove(); UI.inviteDirect(net, () => {}); }) : null,
+      btn('How to play', () => { s.remove(); UI.showGuide('play', true); }),
+      btn('Settings', () => { s.remove(); UI.showSettings(); }),
+      btn('Save and quit to title', async () => { s.remove(); await G.leave(); hideHud(); UI.showMenu(); }),
+      (!net || net.role === 'host') && G.myTurn() ? btn('Resign this tribe', () => confirmBox('Resign?', 'This tribe leaves the game and its cities become free villages.', 'Resign', () => { clearSel(); s.remove(); G.submit({ k: 'resign' }); refresh(); }, true), 'danger') : null,
+    ]);
+  }
+
+  function showExport() {
+    const snap = G.snapshot();
+    const text = JSON.stringify(snap);
+    const name = `tessarch-${snap.state.players[R.viewer].tribe}-turn${snap.state.turn + 1}.json`;
+    const body = h('div.stack', {},
+      h('p', {}, 'Save this game as a file, then open it from Saved games on any device. Mods used by this game travel inside the save.'),
+      btn(`Save file (${(text.length / 1024).toFixed(0)} KB)`, () => saveFile(name, text), 'gold wide'));
+    const codeBox = h('div.stack', {});
+    body.append(btn('Show as a transfer code', async () => {
+      const code = await N.pack(snap);
+      const codeEl = h('div.code', {}, code);
+      const qr = code.length < 2300 ? N.qrDataUrl(code, 340) : null;
+      codeBox.replaceChildren(
+        qr ? h('img.qr', { src: qr, alt: 'QR code of the save' }) : null,
+        h('p.small', {}, `${code.length.toLocaleString('en-US')} characters. Copy it, send it any way you like, then paste it into Saved games on the other device.`),
+        codeEl,
+        btn('Copy code', () => copyText(code, codeEl), 'wide'));
+    }, 'ghost wide'), codeBox);
+    const s = sheet([h('div.top', {}, h('h3', { style: 'flex:1' }, 'Move this game'), iconBtn('close', () => s.remove(), 'Close')), body]);
+  }
+
+  // ---------- Dialogs from the game ----------
+  let rewardTimer = 0;
+  function pickReward(c) {
+    if (document.querySelector('.sheet.reward')) return;
+    // Let the level-up celebration play before the choice covers it
+    const wait = (G.animUntil || 0) - performance.now();
+    if (wait > 0) { clearTimeout(rewardTimer); rewardTimer = setTimeout(() => { if (G.S && c.pending.length && G.myTurn()) pickReward(c); }, wait + 150); return; }
+    const r = T.rewardFor(c.pending[0]);
+    if (!r) return;
+    const s = sheet([
+      h('h3', {}, `${c.name} reached level ${c.pending[0]}`),
+      h('p.small', {}, 'Choose a reward.'),
+      h('div.stack', {}, r.options.map(o => h('button.btn.wide', { type: 'button', style: 'flex-direction:column;align-items:flex-start;text-align:left', click: () => { s.remove(); act({ k: 'reward', c: c.id, id: o.id }); G.tick(); } }, h('span', {}, o.name), h('span.small', {}, o.desc)))),
+    ], { center: true, modal: true });
+    s.classList.add('reward');
+  }
+
+  function handoff(p) {
+    const S = G.S, pl = S.players[p];
+    closeSheets();
+    if (hud) hud.style.visibility = 'hidden';
+    const el = h('div.screen.handoff', { style: 'overflow:hidden' },
+      tribeImg(pl.tribe, 256),
+      h('h2', {}, `${pl.name}, your turn`),
+      h('p', {}, `Turn ${S.turn + 1}. Pass the phone, then tap when you are ready.`),
+      btn('Show my map', () => {
+        el.remove();
+        if (hud) hud.style.visibility = '';
+        R.viewer = p; G.focusPlayer(p); clearSel(); refresh(); turnStart(p); G.tick();
+      }, 'gold'));
+    app().append(el);
+    F.sfx('open');
+  }
+
+  function gameOver(ov) {
+    const S = G.S;
+    if (document.querySelector('.sheet.over')) return;
+    const win = ov.winner != null ? S.players[ov.winner] : null;
+    const iWon = win && G.isLocal(win.id);
+    const rows = [...S.players].sort((a, b) => b.score - a.score);
+    G.autosave();
+    F.sfx(iWon || (win && !G.localHumans().length) ? 'victory' : 'defeat', { force: true });
+    if (iWon) {
+      F.buzz([40, 60, 40, 60, 120]);
+      for (const c of T.citiesOf(S, win.id).slice(0, 4)) for (let i = 0; i < 2; i++) R.addFx({ kind: 'confetti', x: c.x, y: c.y, colors: [T.db.tribes[win.tribe].color, '#ffd76a', '#ffffff', '#7fe08a'], delay: i * 400, d: 1600 });
+    }
+    const s = sheet([
+      win ? h('div', { style: 'text-align:center' }, tribeImg(win.tribe, 200)) : null,
+      h('h2', { style: 'text-align:center' }, iWon ? 'Victory' : win ? `${win.name} won` : 'Game over'),
+      h('p', { style: 'text-align:center' }, ov.reason === 'score' ? `Highest score after ${S.maxTurns} turns.` : 'The last tribe standing.'),
+      h('table.score', {}, h('tbody', {}, rows.map(p => h('tr' + (p.id === R.viewer ? '.me' : ''), {}, h('td', {}, p.name), h('td.r.num', {}, Object.keys(p.techs).length + (Object.keys(p.techs).length === 1 ? ' tech' : ' techs')), h('td.r.num', {}, p.score.toLocaleString('en-US')))))),
+      btn('Look at the map', () => s.remove(), 'ghost wide'),
+      btn('Back to title', async () => { s.remove(); await G.leave(); hideHud(); UI.showMenu(); }, 'gold wide'),
+    ], { center: true, modal: true });
+    s.classList.add('over');
+    if (iWon) s.classList.add('won');
+  }
+
+
+  Object.assign(UI, { showGameMenu, enterGame, gameOver, handoff, hideHud, onTap, pickReward, refresh, showTech, turnStart });
+})();

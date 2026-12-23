@@ -1,0 +1,93 @@
+// Art gallery plus the human path through research, harvest, level-up rewards, training and game over.
+const { chromium } = require('playwright');
+const path = require('path');
+const out = process.argv[2] || require('path').join(__dirname, '../dist/test-shots');
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 800, height: 1000 }, deviceScaleFactor: 1.5, hasTouch: true });
+  const p = await ctx.newPage();
+  const errs = [];
+  p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + path.join(__dirname, '../dist/index.html'));
+  await p.waitForSelector('#menu');
+  await p.evaluate(() => {
+    const ids = T.db.tribeIds;
+    const S = T.newGame({ size: 11, map: 'heartland', seed: 3, players: ids.slice(0, 4).map((t, i) => ({ tribe: t, kind: i ? 'ai' : 'human' })) });
+    const units = Object.keys(T.db.units);
+    const blds = Object.keys(T.db.buildings);
+    S.tiles.forEach(t => { t.u = null; t.r = null; t.b = null; t.ruin = false; t.village = false; if (!t.city) { t.t = 'field'; t.o = null; } });
+    S.units = {};
+    const free = S.tiles.filter(t => !t.city);
+    let i = 0;
+    units.forEach((u, k) => { const t = free[i++]; const n = T.spawn(S, k % 4, u, t.x, t.y, null, true); if (T.db.units[u].naval) { n.cargo = 'warrior'; n.hp = n.max = 10; t.t = 'shallow'; } if (k % 3 === 0) n.vet = true; });
+    blds.forEach((bid, k) => { const t = free[i++]; t.b = bid; if (bid === 'mine' || bid === 'peaktemple') t.t = 'mountain'; if (bid === 'port' || bid === 'seatemple') t.t = 'shallow'; if (bid === 'lumberhut' || bid === 'foresttemple') t.t = 'forest'; });
+    Object.keys(T.db.resources).forEach(r => { const t = free[i++]; t.r = r; t.t = T.db.resources[r].terrain; });
+    { const t = free[i++]; t.ruin = true; const t2 = free[i++]; t2.village = true; const t3 = free[i++]; t3.t = 'mountain'; const t4 = free[i++]; t4.t = 'forest'; const t5 = free[i++]; t5.road = true; const t6 = free[i++]; t6.road = true; }
+    Object.values(S.cities).forEach((c, k) => { c.level = [1, 3, 5, 8][k % 4]; c.walls = k % 2 === 1; c.parks = k === 2 ? 1 : 0; });
+    for (const pl of S.players) pl.explored.fill(1);
+    T.Game.net = null;
+    T.Game.start(S, [], {});
+    T.UI.enterGame();
+    T.Render.fit();
+  });
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: out + '/gallery.png' });
+  await ctx.close();
+
+  // The human path
+  const c2 = await b.newContext({ viewport: { width: 400, height: 800 }, deviceScaleFactor: 1, hasTouch: true });
+  const q = await c2.newPage();
+  q.on('pageerror', e => errs.push(e.message));
+  await q.goto('file://' + path.join(__dirname, '../dist/index.html'));
+  await q.waitForSelector('#menu');
+  await q.getByRole('button', { name: 'New game' }).click();
+  await q.getByRole('button', { name: 'Start game' }).click();
+  await q.waitForSelector('#hud');
+  const log = [];
+  // Research through the sheet
+  await q.getByRole('button', { name: 'Technology' }).click();
+  await q.locator('.tech.have').first().waitFor();
+  await q.locator('.tech', { hasText: 'Hunting' }).first().click();
+  await q.screenshot({ path: out + '/techdetail.png' });
+  await q.getByRole('button', { name: /^Research for/ }).click();
+  await q.waitForTimeout(150);
+  log.push(['researched', await q.evaluate(() => !!T.Game.S.players[0].techs.hunting)]);
+  await q.getByRole('button', { name: 'Close' }).click().catch(() => {});
+  await q.evaluate(() => document.querySelectorAll('.sheet').forEach(e => e.remove()));
+  // Harvest a tile through the panel, with stars handed out so that the city levels up
+  await q.evaluate(() => {
+    const S = T.Game.S; S.players[0].stars = 60;
+    const t = S.tiles.find(t => t.r === 'fruit' && t.o && S.cities[t.o].o === 0);
+    T.UI.onTap(t.x, t.y); return [t.x, t.y];
+  });
+  await q.waitForTimeout(150);
+  await q.screenshot({ path: out + '/tilepanel.png' });
+  await q.locator('.chip', { hasText: 'Gather fruit' }).click();
+  await q.waitForTimeout(150);
+  const pop = await q.evaluate(() => T.citiesOf(T.Game.S, 0)[0].pop);
+  log.push(['harvest added population', pop === 1]);
+  await q.evaluate(() => { const S = T.Game.S; const c = T.citiesOf(S, 0)[0]; const q2 = S.tiles.find(t => t.o === c.id && !t.city && !t.u && !t.b); q2.t = 'forest'; q2.r = 'game'; c.pop = c.level; T.Game.submit({ k: 'act', x: q2.x, y: q2.y, id: 'hunt' }); T.UI.refresh(); });
+  await q.waitForTimeout(1600);
+  const rewardShown = await q.locator('.sheet.reward').count();
+  await q.screenshot({ path: out + '/reward.png' });
+  log.push(['level up shows reward', rewardShown === 1]);
+  await q.locator('.sheet.reward .btn').first().click();
+  await q.waitForTimeout(150);
+  log.push(['reward chosen', await q.evaluate(() => T.citiesOf(T.Game.S, 0)[0].income === 1)]);
+  // Train in the city after moving the first unit off
+  await q.evaluate(() => { const S = T.Game.S; const u = T.unitsOf(S, 0)[0]; const r = T.reach(S, u); const k = Object.keys(r)[0]; T.Game.submit({ k: 'move', u: u.id, x: r[k].x, y: r[k].y }); T.UI.refresh(); const c = T.citiesOf(S, 0)[0]; T.UI.onTap(c.x, c.y); });
+  await q.waitForTimeout(200);
+  await q.screenshot({ path: out + '/citytrain.png' });
+  await q.locator('.chip', { hasText: 'Warrior' }).click();
+  await q.waitForTimeout(150);
+  log.push(['trained a unit', await q.evaluate(() => T.unitsOf(T.Game.S, 0).length === 2)]);
+  // Game over: other tribes resign in turn
+  await q.evaluate(() => { const S = T.Game.S; for (const pl of S.players) if (pl.id) { pl.alive = false; for (const c of T.citiesOf(S, pl.id)) { const t = T.tile(S, c.x, c.y); delete S.cities[c.id]; t.city = null; t.village = true; for (const z of S.tiles) if (z.o === c.id) z.o = null; } for (const u of T.unitsOf(S, pl.id)) { T.tile(S, u.x, u.y).u = null; delete S.units[u.id]; } } T.Game.submit({ k: 'end' }); });
+  await q.waitForTimeout(500);
+  log.push(['victory screen', await q.locator('.sheet.over').count() === 1]);
+  await q.screenshot({ path: out + '/victory.png' });
+  console.log(log.map(l => l.join(': ')).join('\n'));
+  console.log('errors', errs);
+  await b.close();
+  process.exit(errs.length || log.some(l => l[1] !== true) ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

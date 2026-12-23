@@ -1,0 +1,23 @@
+{
+  "name": "tessarch",
+  "version": "1.2.0",
+  "private": true,
+  "description": "A low-poly 4X strategy game for phone browsers, with mods, a map editor and local multiplayer.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node tools/build.js",
+    "lint": "eslint .",
+    "test": "node tools/build.js && node test/run.js quick",
+    "test:all": "node tools/build.js && node test/run.js all",
+    "serve": "node server/tessarch-lan.js",
+    "wiki": "node tools/wiki-tables.js",
+    "screenshots": "node tools/build.js && node tools/screenshots.js"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
+    "playwright": "^1.48.0"
+  },
+  "homepage": "https://lionblaze55.github.io/tessarch/",
+  "repository": "github:lionblaze55/tessarch"
+}
