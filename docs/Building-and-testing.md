@@ -34,7 +34,7 @@ see [Releasing](Releasing.md#signing).
 npm install
 npx playwright install chromium
 npm test             # rules only, about fifteen seconds
-npm run test:all     # rules and the browser suites, about two minutes
+npm run test:all     # rules and the browser suites, about three minutes
 ./gradlew testDebugUnitTest
 ```
 
@@ -42,6 +42,7 @@ npm run test:all     # rules and the browser suites, about two minutes
 |---|---|
 | `engine` | Runs in Node. Plays whole games with every tribe, checks that the same seed gives the same game, and that mods and saves from older versions still load. |
 | `play` | Draws every unit and building, then goes through research, a harvest, a level-up reward, training and the victory screen. |
+| `tutorial` | Plays the whole tutorial by tapping only what the coach points at, on four screen sizes, then the ways to skip it, and the tribe picker. |
 | `feel` | Every sound's loudness and length, and the animations. |
 | `editor` | The map editor on a phone-size screen. |
 | `multiplayer` | The relay, a direct link between two pages, saves, mods and pass-and-play. |

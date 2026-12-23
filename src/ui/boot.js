@@ -51,6 +51,7 @@
       if (G.S && !R.demo && $('#hud')) { UI.showGameMenu(); return true; }
       return false;
     };
+    T.Tutorial.watch();
     T.Updates.autoCheck();
     // Keeps the host's screen awake where the browser allows it
     const wake = () => { try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) { /* optional */ } };

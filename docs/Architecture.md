@@ -30,6 +30,7 @@ Every source file is a plain script wrapped in a function. They share one global
 
 ### ui
 
+- `tutorial.js`: `T.Tutorial`. The tutorial is a normal game with `S.tutorial` set. Its steps are a list; each looks at the game to decide whether it is done, so the order a player does things in doesn't matter. While it runs, `G.scripted` makes the rival pass its turns, and the scout for the fighting lesson is placed directly in the state, which is the one exception to the rule that only `T.apply` changes a game.
 - `updates.js`: `T.Updates`, the app's update popup and check.
 - `kit.js`: `T.UIkit`, the helpers every screen uses: `h` for elements, `btn`, `sheet`, `toast`, file save and pick.
 - `menus.js`, `hud.js`, `modscreens.js`, `multiplayer.js`, `guide.js`, `editor.js`: one area each. Each adds its public functions to `T.UI`.

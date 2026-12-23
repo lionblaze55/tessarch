@@ -4,7 +4,7 @@
   const T = globalThis.T, R = T.Render;
   const F = T.Feel = {};
   const PREF_KEY = 'tessarch.feel';
-  F.prefs = { sound: true, haptics: true, ambience: true, tips: true, speed: 1, updates: true };
+  F.prefs = { sound: true, haptics: true, ambience: true, tips: true, speed: 1, updates: true, seenTutorial: false };
   try { Object.assign(F.prefs, JSON.parse(localStorage.getItem(PREF_KEY) || '{}')); } catch (e) { /* storage blocked */ }
   try { if (localStorage.getItem('tessarch.sound') === '0') F.prefs.sound = false; } catch (e) { /* storage blocked */ }
   F.setPref = function (k, v) {

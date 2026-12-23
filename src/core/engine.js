@@ -125,6 +125,32 @@
     return a ? { resource: a.need.resource, tech: a.tech, free: have.includes(a.tech) } : null;
   };
 
+  /* What sets a tribe apart, worked out from its data: [[label, text], ...]. The tribe picker and the
+     wiki both use this, so neither can drift from the rules. */
+  T.tribeFacts = function (tribe) {
+    const db = T.db, p = tribe.perks || {}, mods = (tribe.climate || {}).mods || {};
+    const unit = db.units[tribe.startUnit] || db.units.warrior, tech = db.techs[tribe.startTech];
+    const low = id => db.units[id] ? db.units[id].name.toLowerCase() : id;
+    const cap = s => s[0].toUpperCase() + s.slice(1);
+    const stars = n => `${n} star${n === 1 ? '' : 's'}`;
+    const facts = [['Starts with', `${tech ? tech.name + ' and ' : ''}${/^[aeiou]/i.test(unit.name) ? 'an' : 'a'} ${unit.name.toLowerCase()}`]];
+    const extra = [];
+    if (p.startStars) extra.push(`${stars(Math.abs(p.startStars))} ${p.startStars > 0 ? 'more' : 'fewer'} at the start`);
+    if (p.techDiscount) extra.push(`every technology costs ${stars(p.techDiscount)} less`);
+    for (const [u, n] of Object.entries(p.trainDiscount || {})) extra.push(`${low(u)}s cost ${stars(n)} less`);
+    const STAT = { def: 'defence', atk: 'attack', hp: 'health', mv: 'movement', rng: 'range', cost: 'cost' };
+    for (const [u, o] of Object.entries(p.unitOverrides || {})) for (const [k, v] of Object.entries(o)) if (STAT[k] && db.units[u]) extra.push(`${low(u)}s have ${v} ${STAT[k]} instead of ${db.units[u][k]}`);
+    if (p.waterBias > 0) extra.push('more sea on the map');
+    if (extra.length) facts.push(['Special', cap(extra.join('; '))]);
+    const gr = T.growthOf(tribe);
+    if (gr) facts.push(['First level', `${p.growthCount || 2} ${db.resources[gr.resource].name.toLowerCase()} by the capital, ${gr.free ? 'ready from turn 1' : 'with ' + db.techs[gr.tech].name}`]);
+    const named = ok => Object.keys(mods).filter(k => ok(mods[k])).sort((a, b) => mods[b] - mods[a]).map(k => (db.resources[k] ? db.resources[k].name : db.terrains[k] ? db.terrains[k].name + 's' : '').toLowerCase()).filter(Boolean);
+    const lots = named(v => v >= 1.3), few = named(v => v <= 0.6);
+    if (lots.length) facts.push(['Plenty of', cap(lots.join(', '))]);
+    if (few.length) facts.push(['Short of', cap(few.join(', '))]);
+    return facts;
+  };
+
   // ---------- Hand-made maps ----------
   /* A map made in the editor: { format: 'tessarch-map', size, tiles: [{ t, r?, village?, ruin?, k? }],
      starts: [[x, y], ...], help? }. k names a tribe whose climate the tile wears. */

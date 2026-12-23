@@ -6,7 +6,7 @@
 
   // ---------- In-game HUD ----------
   let hud = null;
-  function hideHud() { if (hud) { hud.remove(); hud = null; } }
+  function hideHud() { R.hint = null; if (hud) { hud.remove(); hud = null; } }
   function enterGame() {
     show(null);
     hideHud();
@@ -120,12 +120,13 @@
     lastPanelKey = key;
     if (panel) panel.querySelectorAll('.chip').forEach((c, i) => c.style.setProperty('--i', i));
     if (SV.delta) { const d = SV.delta; SV.delta = 0; tweenStars(d); }
+    T.Tutorial.update();
   }
   let lastPanelKey = '';
 
   // ---------- Tips: one short hint for the next useful step, during the first turns ----------
   function tipFor(S, mine, ready) {
-    if (!F.prefs.tips || !mine || S.turn > 3 || S.over) return null;
+    if (!F.prefs.tips || !mine || S.turn > 3 || S.over || S.tutorial) return null;
     const p = S.cur, pl = S.players[p];
     if (selection && selection.mode === 'unit' && R.reach && Object.keys(R.reach).length) return 'Tap a white marker to move there. Red outlines are enemies you can attack.';
     // A harvest the player can pay for right now
@@ -183,6 +184,7 @@
 
   // ---------- Turn start: a banner, and the turn's stars fly from each city to the counter ----------
   function banner(p, title, sub, cls) {
+    if (G.S.tutorial) return; // the coach is talking
     const S = G.S, pl = S.players[p];
     document.querySelectorAll('.banner' + (cls ? '.' + cls : ':not(.tech)')).forEach(e => e.remove());
     const b = h('div.banner' + (cls ? '.' + cls : ''), { 'aria-live': 'polite' },
@@ -393,13 +395,14 @@
     const kids = id => db.techIds.filter(q => db.techs[q].requires === id);
     const roots = db.techIds.filter(q => !db.techs[q].requires || !db.techs[db.techs[q].requires]);
     const s = sheet([]);
+    s.classList.add('techs');
     const inner = s.querySelector('.inner');
     inner.classList.add('full');
     const card = id => {
       const def = db.techs[id], have = pl.techs[id], can = T.canResearch(S, p, id);
       const cost = T.techCost(S, p, id), afford = cost <= pl.stars;
       const cls = (have ? '.have' : !can ? '.lock' : afford ? '.can' : '.poor') + (id === justResearched ? '.just' : '');
-      return h('button.tech' + cls, { type: 'button', click: () => techDetail(id, () => { s.remove(); showTech(); }) },
+      return h('button.tech' + cls, { type: 'button', 'data-tech': id, click: () => techDetail(id, () => { s.remove(); showTech(); }) },
         h('b', {}, def.name),
         h('span.cost.num', {}, have ? 'Known' : STAR + ' ' + cost),
         h('span', {}, def.desc || ''));
@@ -435,6 +438,7 @@
         !pl.techs[id] ? btn(`Research for ${STAR} ${cost}`, () => { s.remove(); justResearched = id; act({ k: 'tech', id }); if (after) after(); }, 'gold grow', { disabled: !!err }) : null),
     ], { center: true });
     s.style.zIndex = 36;
+    s.classList.add('techinfo');
   }
 
   // ---------- Scores and tasks ----------
@@ -468,6 +472,7 @@
       btn('Export this game to another device', () => { s.remove(); showExport(); }),
       net && net.role === 'host' && net.code ? btn('Room code and link', () => { s.remove(); UI.showRoom(net); }) : null,
       net && net.role === 'host' && (net.mode === 'direct' || net.mode === 'online') && T.Net.rtcAvailable() ? btn('Invite a returning player', () => { s.remove(); UI.inviteDirect(net, () => {}); }) : null,
+      G.S.tutorial ? btn('Skip tutorial', () => { s.remove(); T.Tutorial.skip(); }) : null,
       btn('How to play', () => { s.remove(); UI.showGuide('play', true); }),
       btn('Settings', () => { s.remove(); UI.showSettings(); }),
       btn('Save and quit to title', async () => { s.remove(); await G.leave(); hideHud(); UI.showMenu(); }),
@@ -555,5 +560,5 @@
   }
 
 
-  Object.assign(UI, { showGameMenu, enterGame, gameOver, handoff, hideHud, onTap, pickReward, refresh, showTech, turnStart });
+  Object.assign(UI, { selection: () => selection, showGameMenu, enterGame, gameOver, handoff, hideHud, onTap, pickReward, refresh, showTech, turnStart });
 })();

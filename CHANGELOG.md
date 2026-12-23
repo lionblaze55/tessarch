@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+
+- A tutorial. It's a real game on a small map with a coach that points at what to tap next: moving, growing a city,
+  training, claiming a village, technology and a fight. It takes about five minutes.
+- Skipping it is easy. Tap New game and it won't be offered again, or tap Skip tutorial part way and keep playing the
+  map or start a new game. It stays available under How to play.
+- Every tribe has a proper description: who they are, how to play them, what they start with, what makes them special
+  and which resources their homeland has. Tapping a tribe in the picker shows all of it before you choose.
+- The title screen no longer says "9 tribes, all unlocked".
+
 ## 1.2.0
 
 - Room codes over the internet. Hosting gives you a five-letter code and a link; anyone who opens the link lands in

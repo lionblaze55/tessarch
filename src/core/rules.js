@@ -183,7 +183,8 @@ T.BASE = {
     tribes: {
       solmere: {
         name: 'Solmere', color: '#e8a21c', color2: '#7b3f12', skin: '#d9a673',
-        desc: 'Terrace farmers from the sunlit plains. Rich fields feed a quick economy.',
+        desc: 'Farmers from sunlit terraces where fruit grows wild and most of the land can be ploughed.',
+        play: 'The gentlest start. Gather the fruit beside your capital on the first turn, then research Farming and let big cities pay for everything else. Open fields give you little cover, so keep a few units at home.',
         startTech: 'cultivation', startUnit: 'warrior', perks: {},
         climate: { ground: '#b7c653', forest: '#6f9a35', trunk: '#70502a', mountain: '#a39b78', snow: '#efe8c8', mods: { crop: 1.5, fruit: 1.5, forest: 0.8, mountain: 0.7 } },
         art: { hat: 'sunhat', tree: 'round', house: 'hut' },
@@ -191,7 +192,8 @@ T.BASE = {
       },
       karrow: {
         name: 'Karrow', color: '#5778a4', color2: '#23344f', skin: '#c99a7a',
-        desc: 'Cliff clans who build in stone. They start with climbing and rich metal seams.',
+        desc: 'Cliff clans who carve their halls out of the rock and trust stone more than strangers.',
+        play: 'Their homeland is full of mountains, and they can cross them from the first turn. Hunt early for a quick first level, then go for Mining, because every ore vein is a fast-growing city. Smithing comes right after it.',
         startTech: 'climbing', startUnit: 'warrior', perks: { growth: 'game' },
         climate: { ground: '#8fa382', forest: '#4a7a62', trunk: '#4b3b30', mountain: '#6f7b8a', snow: '#f2f6fa', mods: { mountain: 1.8, ore: 1.5, forest: 0.8 } },
         art: { hat: 'horned', tree: 'pine', house: 'stone' },
@@ -199,7 +201,8 @@ T.BASE = {
       },
       naiori: {
         name: 'Naiori', color: '#17a59a', color2: '#0b4b58', skin: '#b5835a',
-        desc: 'Island navigators who start with fishing. Their homeland has more coast than ground.',
+        desc: 'Navigators who live on stilts above the tide and think of the sea as a road.',
+        play: 'Fish beside your capital from the first turn and build a port early. Rafts reach villages nobody else can get to. There is more sea on the map when they play, and the way to rule it is Sailing, then Navigation.',
         startTech: 'fishing', startUnit: 'warrior', perks: { waterBias: 0.18 },
         climate: { ground: '#9fd175', forest: '#3ea05e', trunk: '#8c6a3f', mountain: '#7f8f77', snow: '#e6f2dc', mods: { fish: 1.7, whale: 2, mountain: 0.5 } },
         art: { hat: 'shell', tree: 'palm', house: 'stilts' },
@@ -207,7 +210,8 @@ T.BASE = {
       },
       brannoch: {
         name: 'Brannoch', color: '#3f8f46', color2: '#1d3f22', skin: '#d8b08c',
-        desc: 'Hunters of the deep woods. Thick forest hides plenty of game.',
+        desc: 'Hunters of the old woods, patient and quiet, who know every deer path in them.',
+        play: 'Game is everywhere and you can hunt it from the first turn, so several cities grow quickly. Archers cost them one star less: research Archery and hold the forest edges. Crops are rare, so skip Farming for a while.',
         startTech: 'hunting', startUnit: 'warrior', perks: { trainDiscount: { archer: 1 } },
         climate: { ground: '#7fb04e', forest: '#2e7a3c', trunk: '#59402a', mountain: '#7a8768', snow: '#e8efd8', mods: { forest: 1.8, game: 1.6, crop: 0.6 } },
         art: { hat: 'hood', tree: 'birch', house: 'log' },
@@ -215,7 +219,8 @@ T.BASE = {
       },
       zephari: {
         name: 'Zephari', color: '#e25f2c', color2: '#6a2410', skin: '#b67e54',
-        desc: 'Riders of the red steppe. They start with a rider and move faster than anyone early on.',
+        desc: 'Riders of the red steppe who pack up their tents and move before anyone hears of it.',
+        play: 'You start with a rider, which covers two tiles a turn. Race for the nearest villages and ruins before the others arrive. Riders hit and run well but fall quickly when caught, and there are few forests to hide in.',
         startTech: 'riding', startUnit: 'rider', perks: { growth: 'fruit' },
         climate: { ground: '#d9b470', forest: '#a2a84a', trunk: '#7a5a34', mountain: '#b58a5c', snow: '#f4e5c8', mods: { forest: 0.45, mountain: 0.7, fruit: 1.2, game: 0.7 } },
         art: { hat: 'turban', tree: 'cactus', house: 'tent' },
@@ -223,7 +228,8 @@ T.BASE = {
       },
       vorn: {
         name: 'Vorn', color: '#b4232f', color2: '#3c0f16', skin: '#c79079',
-        desc: 'Forge lords on hard ash. They start with smithing and swordsmen, but food is scarce.',
+        desc: 'Smiths from the ash fields, where little grows and everyone learns to swing a hammer.',
+        play: 'A hard start, for players who like to attack. You have a swordsman on the first turn and can train more, but two stars fewer and hardly any food. Take a neighbour\'s cities early, or mine the ore in your mountains.',
         startTech: 'smithing', startUnit: 'swordsman', perks: { startStars: -2, growth: 'game' },
         climate: { ground: '#8a7d71', forest: '#5d5a3c', trunk: '#37291f', mountain: '#574d4d', snow: '#c9a59a', mods: { fruit: 0.25, crop: 0.25, game: 0.5, ore: 1.8, mountain: 1.3 } },
         art: { hat: 'helm', tree: 'dead', house: 'tower' },
@@ -231,7 +237,8 @@ T.BASE = {
       },
       ophira: {
         name: 'Ophira', color: '#8d4fc4', color2: '#3b1d5e', skin: '#e0b89a',
-        desc: 'Scholars of the blossom valleys. Every technology costs them one star less.',
+        desc: 'Scholars of the blossom valleys who settle most arguments in a library.',
+        play: 'Every technology costs them one star less, and they start with two extra stars, so they learn faster than anyone. Scholarship makes the later ones cheaper still. Nothing helps them in a fight, so guard your cities while you study.',
         startTech: 'pilgrimage', startUnit: 'warrior', perks: { techDiscount: 1, startStars: 2, growth: 'fruit' },
         climate: { ground: '#a8c48f', forest: '#d27bb0', trunk: '#6d4a55', mountain: '#9b90ac', snow: '#f5ecf8', mods: { fruit: 1.3 } },
         art: { hat: 'diadem', tree: 'blossom', house: 'dome' },
@@ -239,7 +246,8 @@ T.BASE = {
       },
       frostmark: {
         name: 'Frostmark', color: '#3fb6d8', color2: '#11475e', skin: '#e8c8b8',
-        desc: 'Wardens of the white north. They start with a defender and hold ground better than anyone.',
+        desc: 'Wardens of the white north who have outlasted every winter so far.',
+        play: 'You start with a defender, and theirs are the toughest there are. Put one in a village and it is very hard to move. Fruit and crops are scarce in the snow, so grow by hunting and fishing. Defenders hit softly: train something sharper before you attack.',
         startTech: 'shieldwall', startUnit: 'defender', perks: { unitOverrides: { defender: { def: 3.5 } }, growth: 'game' },
         climate: { ground: '#dfeaf0', forest: '#7fa4a0', trunk: '#4e4a4a', mountain: '#a4bccb', snow: '#ffffff', mods: { crop: 0.4, fruit: 0.6, game: 1.3, fish: 1.3 } },
         art: { hat: 'furcap', tree: 'frost', house: 'igloo' },
@@ -247,7 +255,8 @@ T.BASE = {
       },
       ixara: {
         name: 'Ixara', color: '#d6336c', color2: '#5a0f2c', skin: '#a8714a',
-        desc: 'Huntresses of the deep jungle, a tribe of women. They start with archery and an archer, and their jungle is heavy with fruit.',
+        desc: 'Huntresses of the deep jungle. Its women lead the tribe and do its fighting, and few outsiders see who shot first.',
+        play: 'You start with an archer, which hits from two tiles away. Keep a warrior in front of it, because archers are weak up close. The jungle is thick with fruit, so Cultivation gives your capital its first level.',
         startTech: 'archery', startUnit: 'archer', perks: { growth: 'fruit' },
         climate: { ground: '#64a84c', forest: '#2f8f4e', trunk: '#5a3b22', mountain: '#6f8a62', snow: '#d8f0c8', mods: { forest: 1.7, fruit: 1.6, game: 1.3, crop: 0.6 } },
         art: { hat: 'feathers', tree: 'jungle', house: 'treehut', figure: 'feminine', hair: '#2b1a12' },
