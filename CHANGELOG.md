@@ -9,7 +9,7 @@
 - The Back button closes the open dialog, or opens the game menu.
 - A player who reloads gets their tribe back straight away when they rejoin under the same name.
 - The About screen links to the website, the source code and Ko-fi.
-- The app is now built with Gradle and signed with a new key. If you have a test build from before 1.2.0, uninstall it
+- The app is now built with Gradle and signed with a new key. If you have a test build from before 1.1.0, uninstall it
   first. Export any saves you want to keep.
 
 ## 1.1.0

@@ -5,7 +5,7 @@
 Android may be asking whether Tessarch is allowed to install apps. Allow it, then tap **Update** again.
 
 If it says the app conflicts with an existing package, your copy was signed with a different key. That is the case
-for the test builds from before version 1.2.0. Export any saves you want to keep (game menu, **Export this game to another device**), uninstall
+for the test builds from before version 1.1.0. Export any saves you want to keep (game menu, **Export this game to another device**), uninstall
 Tessarch, and install from the [download page](https://lionblaze55.github.io/tessarch/download.html). From then on updates install
 over the top.
 
