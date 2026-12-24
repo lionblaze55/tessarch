@@ -377,7 +377,7 @@
       if (c) {
         const owner = S.players[c.o].tribe;
         if (c.walls) A.draw(g, A.wallsBack(owner), sx, sy);
-        const spr = A.city(c.level, owner, c.cap);
+        const spr = A.city(c.level, owner, T.isCapitalOf(S, c));
         if (ts === 1) A.draw(g, spr, sx, sy); else { g.save(); g.translate(sx, sy + 14); g.scale(ts, ts * (2 - Math.min(1.1, ts) * 0.98)); A.draw(g, spr, 0, -14); g.restore(); }
         if (c.parks) for (let k = 0; k < Math.min(c.parks, 2); k++) A.gem(g, sx - 26 + k * 52, sy + 3, 6, '#4f9e45');
         if (c.walls) A.draw(g, A.wallsFront(owner), sx, sy);

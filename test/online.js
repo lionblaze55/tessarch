@@ -54,6 +54,16 @@ const out = process.argv[2] || path.join(__dirname, '../dist/test-shots');
     await host.waitForTimeout(800);
     check('in step after a turn', await same(host, guest));
 
+    // A guest chooses their own city rewards. The same city is set up in both copies of the game.
+    const gs = await guest.evaluate(() => T.Game.net.seat);
+    await guest.waitForFunction(() => T.Game.myTurn(), null, { timeout: 20000 });
+    for (const p of [host, guest]) await p.evaluate(s => { const S = T.Game.S, c = T.citiesOf(S, s)[0]; c.pop = c.level; const t = S.tiles.find(q => q.o === c.id && !q.city && !q.u && !q.b); t.t = 'field'; t.r = 'fruit'; S.players[s].techs.cultivation = true; S.players[s].stars = 20; window.fruit = { x: t.x, y: t.y }; }, gs);
+    await guest.evaluate(() => T.Game.submit({ k: 'act', ...window.fruit, id: 'gather' }));
+    await guest.locator('.sheet.reward').waitFor({ timeout: 8000 });
+    await guest.locator('.sheet.reward .btn').nth(1).click();
+    await guest.waitForTimeout(700);
+    check('guest is asked to choose a city reward, once', await guest.locator('.sheet.reward').count() === 0 && await host.evaluate(s => { const c = T.citiesOf(T.Game.S, s)[0]; return !c.pending.length && !c.income; }, gs) && await same(host, guest));
+
     // The room stays open during the game: the menu shows the code, and a guest who reloads gets back in
     await host.locator('[aria-label="Game menu"]').click();
     await click(host, 'Room code and link');

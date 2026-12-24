@@ -71,6 +71,13 @@
       if (p.techs) p.techs = keys(C.techs, p.techs);
       if (p.tasks) p.tasks = keys(C.tasks, p.tasks);
     }
+    // Before 1.3.1 a capital did not record whose it was. Capitals are founded in player order.
+    const caps = Object.values(S.cities || {}).filter(c => c.cap);
+    if (caps.some(c => c.capOf === undefined)) {
+      const byAge = caps.sort((a, b) => +a.id.slice(1) - +b.id.slice(1));
+      if (byAge.length === S.players.length) byAge.forEach((c, i) => { c.capOf = i; });
+      else for (const c of byAge) c.capOf = byAge.some(q => q.capOf === c.o) ? -1 : c.o; // a resigned tribe took its capital with it
+    }
     S.mode = one(C.modes, S.mode);
     S.mapType = one(C.maps, S.mapType);
     if (S.over && S.over.reason) S.over.reason = one(C.modes, S.over.reason);

@@ -33,7 +33,7 @@ see [Releasing](Releasing.md#signing).
 ```
 npm install
 npx playwright install chromium
-npm test             # rules only, about fifteen seconds
+npm test             # rules only, under a minute
 npm run test:all     # rules and the browser suites, about three minutes
 ./gradlew testDebugUnitTest
 ```
@@ -41,6 +41,8 @@ npm run test:all     # rules and the browser suites, about three minutes
 | Suite | What it covers |
 |---|---|
 | `engine` | Runs in Node. Plays whole games with every tribe, checks that the same seed gives the same game, and that mods and saves from older versions still load. |
+| `rules` | One small check for every rule that was once broken. Add one when you fix a gameplay bug. |
+| `fuzz` | Plays random legal moves and checks after each one that units, tiles, cities and stars still add up. `node test/fuzz.js 500` runs more games. |
 | `play` | Draws every unit and building, then goes through research, a harvest, a level-up reward, training and the victory screen. |
 | `tutorial` | Plays the whole tutorial by tapping only what the coach points at, on four screen sizes, then the ways to skip it, and the tribe picker. |
 | `feel` | Every sound's loudness and length, and the animations. |

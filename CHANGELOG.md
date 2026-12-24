@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.3.1
+
+Fixed
+- Online guests are now asked to choose their city rewards. Before, the first option was taken for them.
+- Losing your last city now says so, and lets you go back to the title or watch the rest. Before, the computers just
+  played on without you.
+- Tapping End turn right after a level-up asks for the reward first, instead of choosing it for you.
+- Computer tribes stuck on an island now build a port and sail. Before, they could sit there for the whole game saving
+  up stars, and a conquest game on a watery map might never end.
+- Taking a rival's capital could cut your own cities off from your capital and cost them growth. A captured capital is
+  now an ordinary city, and if you lose yours, your road links stay down until you win it back.
+- Demolishing a building takes back exactly the growth it gave. A windmill, sawmill or forge could be knocked down and
+  rebuilt for endless growth, and demolishing a customs house cost growth it never gave.
+- A shade that attacks stays visible for a round even if it steps back.
+- Riders and shades can step away after a kill too, as their skill says.
+- A unit won over by a mender can't use a move or attack left over from its old side.
+- The Giant reward is no longer lost when every tile around the city is full.
+- A ship that has already acted can't hunt a whale, and disbanding a ship refunds the unit aboard.
+- A unit you had selected during someone else's turn shows its moves when yours begins.
+
 ## 1.3.0
 
 - A tutorial. It's a real game on a small map with a coach that points at what to tap next: moving, growing a city,

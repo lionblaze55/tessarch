@@ -1,11 +1,13 @@
 // Runs the test suites in order and stops with a non-zero exit code if any fails.
-//   node test/run.js quick   engine only: no browser needed, a few seconds
+//   node test/run.js quick   the rules only: no browser needed, under a minute
 //   node test/run.js all     engine plus the browser suites (needs Playwright)
 //   node test/run.js play    one suite by name
 const { spawnSync } = require('child_process');
 const path = require('path');
 const SUITES = {
   engine: 'Rules engine, computer players, mod compatibility (no browser)',
+  rules: 'Rules that were once broken, each on a small map (no browser)',
+  fuzz: 'Random legal moves, checking the game after each one (no browser)',
   play: 'Art gallery and the path a player takes through a game',
   tutorial: 'The tutorial, played by following the coach, and the ways to skip it',
   feel: 'Sound levels and animation',
@@ -16,7 +18,7 @@ const SUITES = {
   polish: 'Tips, settings, About, the updater, error guard, sideways and tablet layouts',
 };
 const arg = process.argv[2] || 'quick';
-const names = arg === 'quick' ? ['engine'] : arg === 'all' ? Object.keys(SUITES) : [arg];
+const names = arg === 'quick' ? ['engine', 'rules', 'fuzz'] : arg === 'all' ? Object.keys(SUITES) : [arg];
 let failed = 0;
 for (const n of names) {
   if (!SUITES[n]) { console.error(`No suite called "${n}". Suites: ${Object.keys(SUITES).join(', ')}`); process.exit(2); }

@@ -197,6 +197,10 @@
 
   function turnStart(p) {
     const S = G.S; if (!S || !hud) return;
+    // A unit picked while others were playing shows its moves now that it is your turn
+    const held = selection && selection.mode === 'unit' && S.units[selection.id];
+    if (held && held.o === p) { selection.x = held.x; selection.y = held.y; setUnitOverlay(held); } else clearSel();
+    refresh();
     banner(p);
     F.sfx('yourturn'); F.buzz([15, 40, 15]);
     const pl = S.players[p], inc = T.income(S, p);
@@ -239,6 +243,9 @@
   }
 
   function endTurn() {
+    // A level-up reward still waiting for its animation is asked for now, not decided for you
+    const due = T.citiesOf(G.S, G.S.cur).find(c => c.pending.length && T.rewardFor(c.pending[0]));
+    if (due) { clearTimeout(rewardTimer); G.animUntil = 0; pickReward(due); return; }
     clearSel();
     F.sfx('endturn'); F.buzz(12);
     G.submit({ k: 'end' });
@@ -369,7 +376,7 @@
     const under = T.unitAt(S, c.x, c.y);
     const besieged = under && under.o !== c.o;
     panel.append(h('div.phead', {}, h('div.t', {},
-      h('h3', {}, c.name + (c.cap ? ', capital' : '')),
+      h('h3', {}, c.name + (T.isCapitalOf(S, c) ? ', capital' : '')),
       h('div.statline', {},
         h('span', {}, 'Level ', h('b', {}, c.level)),
         h('span', {}, 'Growth ', h('b', {}, c.pop + '/' + (c.level + 1))),
@@ -513,7 +520,7 @@
     const s = sheet([
       h('h3', {}, `${c.name} reached level ${c.pending[0]}`),
       h('p.small', {}, 'Choose a reward.'),
-      h('div.stack', {}, r.options.map(o => h('button.btn.wide', { type: 'button', style: 'flex-direction:column;align-items:flex-start;text-align:left', click: () => { s.remove(); act({ k: 'reward', c: c.id, id: o.id }); G.tick(); } }, h('span', {}, o.name), h('span.small', {}, o.desc)))),
+      h('div.stack', {}, r.options.map(o => h('button.btn.wide', { type: 'button', style: 'flex-direction:column;align-items:flex-start;text-align:left', click: () => { s.remove(); act({ k: 'reward', c: c.id, id: o.id }); if (G.isAuth()) G.tick(); } }, h('span', {}, o.name), h('span.small', {}, o.desc)))),
     ], { center: true, modal: true });
     s.classList.add('reward');
   }
@@ -535,9 +542,28 @@
     F.sfx('open');
   }
 
+  // A person on this device has lost their last city, or resigned, while others play on
+  function fallen(p) {
+    const S = G.S, pl = S.players[p], others = G.localHumans().length;
+    if (S.over || document.querySelector('.sheet.fallen')) return;
+    clearSel();
+    // Alone against the computer, the game waits for an answer
+    if (!G.net && !others) G.hold(true);
+    const s = sheet([
+      h('div', { style: 'text-align:center' }, tribeImg(pl.tribe, 160)),
+      h('h2', { style: 'text-align:center' }, `${pl.name} has fallen`),
+      h('p', { style: 'text-align:center' }, `Out on turn ${S.turn + 1} with ${pl.score.toLocaleString('en-US')} points.` + (others ? ' The others play on.' : ' The remaining tribes will fight it out without you.')),
+      h('div.stack', {},
+        others ? btn('Carry on', () => s.remove(), 'gold wide') : btn('Back to title', async () => { s.remove(); await G.leave(); hideHud(); UI.showMenu(); }, 'gold wide'),
+        others ? null : btn('Watch the rest', () => { s.remove(); G.hold(false); }, 'ghost wide')),
+    ], { center: true, modal: true });
+    s.classList.add('fallen');
+  }
+
   function gameOver(ov) {
     const S = G.S;
     if (document.querySelector('.sheet.over')) return;
+    document.querySelectorAll('.sheet.fallen').forEach(e => e.remove());
     const win = ov.winner != null ? S.players[ov.winner] : null;
     const iWon = win && G.isLocal(win.id);
     const rows = [...S.players].sort((a, b) => b.score - a.score);
@@ -560,5 +586,5 @@
   }
 
 
-  Object.assign(UI, { selection: () => selection, showGameMenu, enterGame, gameOver, handoff, hideHud, onTap, pickReward, refresh, showTech, turnStart });
+  Object.assign(UI, { fallen, selection: () => selection, showGameMenu, enterGame, gameOver, handoff, hideHud, onTap, pickReward, refresh, showTech, turnStart });
 })();

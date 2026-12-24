@@ -110,6 +110,27 @@ const URL = 'file://' + path.join(__dirname, '../dist/index.html');
   check('about: links to the website, the source and Ko-fi', await web.locator('.sheet a[href="https://ko-fi.com/lionblaze55"]').count() === 1 && await web.locator('.sheet a[href="https://github.com/lionblaze55/tessarch"]').count() === 1);
   await web.context().close();
 
+  // ---- Rewards and being wiped out
+  const w1 = await open(400, 800);
+  await start(w1);
+  await w1.evaluate(() => { const S = T.Game.S, c = T.citiesOf(S, 0)[0]; T.Feel.prefs.speed = 4; c.pop = 1; const t = S.tiles.find(q => q.o === c.id && !q.city && !q.u); t.t = 'field'; t.r = 'fruit'; S.players[0].techs.cultivation = true; T.Game.submit({ k: 'act', x: t.x, y: t.y, id: 'gather' }); });
+  await w1.getByRole('button', { name: 'End turn', exact: true }).click();
+  check('reward: End turn asks for a waiting reward instead of choosing it', await w1.locator('.sheet.reward').count() === 1 && await w1.evaluate(() => T.Game.S.cur === 0 && T.Game.S.turn === 0));
+  await w1.locator('.sheet.reward .btn').nth(1).click();
+  check('reward: the choice counts', await w1.evaluate(() => { const c = T.citiesOf(T.Game.S, 0)[0]; return !c.pending.length && !c.income; }));
+  await w1.evaluate(() => { const S = T.Game.S, c = T.citiesOf(S, 0)[0]; for (const u of T.unitsOf(S, 0)) { T.tile(S, u.x, u.y).u = null; delete S.units[u.id]; } T.spawn(S, 1, 'giant', c.x, c.y, null, true); });
+  await w1.getByRole('button', { name: 'End turn', exact: true }).click();
+  await w1.locator('.sheet.fallen').waitFor({ timeout: 8000 });
+  const at = await w1.evaluate(() => T.Game.seq); await w1.waitForTimeout(900);
+  check('wiped out: says so, and the game waits for an answer', (await w1.textContent('.sheet.fallen')).includes('has fallen') && await w1.evaluate(() => T.Game.seq) === at);
+  await w1.screenshot({ path: out + '/polish-fallen.png' });
+  await w1.getByRole('button', { name: 'Watch the rest', exact: true }).click();
+  await w1.waitForFunction(n => T.Game.seq > n, at, { timeout: 8000 });
+  check('wiped out: the rest can be watched', true);
+  await w1.evaluate(async () => { await T.Game.leave(); T.UI.hideHud(); await T.UI.showMenu(); });
+  check('wiped out: a lost game is not offered under Continue', !(await w1.textContent('#menu')).includes('Continue'));
+  await w1.context().close();
+
   // ---- Phone held sideways
   const l = await open(800, 380);
   check('landscape menu: every button is on screen', await inside(l, '#menu .btn, #menu .link'));

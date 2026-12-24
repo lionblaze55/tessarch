@@ -9,6 +9,7 @@
   G.ui.toast = toast;
   G.ui.handoff = UI.handoff;
   G.ui.over = UI.gameOver;
+  G.ui.fallen = UI.fallen;
   G.ui.reward = UI.pickReward;
   G.ui.ruin = text => toast(text);
   G.ui.netLost = () => {
