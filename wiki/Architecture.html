@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture · Tessarch wiki</title>
+<meta name="description" content="A free, open-source turn-based strategy game for Android and the browser: nine tribes, mods, a map editor and games with friends over local Wi-Fi.">
+<meta name="theme-color" content="#0d2a38">
+<meta property="og:title" content="Architecture · Tessarch wiki">
+<meta property="og:description" content="A free, open-source turn-based strategy game for Android and the browser: nine tribes, mods, a map editor and games with friends over local Wi-Fi.">
+<meta property="og:image" content="https://lionblaze55.github.io/tessarch/assets/shots/card.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Tessarch</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../play/index.html">Play</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/tessarch" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="How-to-play.html">How to play</a>
+<a href="Tribes.html">Tribes</a>
+<a href="Units.html">Units</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Map-editor.html">Map editor</a>
+<a href="Mods-and-texture-packs.html">Mods and texture packs</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Modding.html">Modding reference</a>
+<a href="Architecture.html" aria-current="page">Architecture</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">#</a></h1>
+<p>Tessarch is one HTML file. <code>tools/build.js</code> joins the files under <code>src/</code> in the order given by <code>tools/manifest.js</code> and inlines the stylesheet and fonts. There is no bundler and no runtime dependency.</p>
+<p>Every source file is a plain script wrapped in a function. They share one global object, <code>T</code>.</p>
+<h2 id="layers">Layers<a class="headerlink" href="#layers" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Folder</th>
+<th>What it holds</th>
+<th>May use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>src/core</code></td>
+<td>Rules and game logic. No DOM, runs in Node.</td>
+<td>nothing else</td>
+</tr>
+<tr>
+<td><code>src/client</code></td>
+<td>Drawing, sound, storage, mods, networking, the game controller.</td>
+<td>core</td>
+</tr>
+<tr>
+<td><code>src/ui</code></td>
+<td>Screens and the in-game interface.</td>
+<td>core, client</td>
+</tr>
+</tbody>
+</table>
+<h3 id="core">core<a class="headerlink" href="#core" title="Permanent link">#</a></h3>
+<ul>
+<li><code>rules.js</code>: <code>T.BASE</code>, the whole base game written as a mod. Tribes, units, techs, terrain, buildings, rewards and rule numbers are data here.</li>
+<li><code>compat.js</code>: <code>T.Compat</code>, which translates mods and saves made for older versions.</li>
+<li><code>engine.js</code>: <code>T.buildDB</code> merges mods into <code>T.db</code>. <code>T.newGame</code> makes a game. <code>T.check</code> and <code>T.apply</code> validate and perform an action. Also map generation, movement, combat and scoring.</li>
+<li><code>ai.js</code>: <code>T.aiNext</code> returns the next action for a computer player.</li>
+</ul>
+<h3 id="client">client<a class="headerlink" href="#client" title="Permanent link">#</a></h3>
+<ul>
+<li><code>art.js</code>: draws every sprite with canvas calls and caches the result. Texture packs replace sprites here.</li>
+<li><code>render.js</code>: the map canvas, camera, touch input and animations.</li>
+<li><code>feel.js</code>: synthesised sound, vibration and the animation timeline. Preferences live here.</li>
+<li><code>mods.js</code>: storage, and installing and validating mods, packs and zip files.</li>
+<li><code>net.js</code>: multiplayer transports and the QR code generator.</li>
+<li><code>game.js</code>: <code>T.Game</code> owns the running game. It submits actions, runs computer turns, saves and syncs.</li>
+</ul>
+<h3 id="ui">ui<a class="headerlink" href="#ui" title="Permanent link">#</a></h3>
+<ul>
+<li><code>tutorial.js</code>: <code>T.Tutorial</code>. The tutorial is a normal game with <code>S.tutorial</code> set. Its steps are a list; each looks at the game to decide whether it is done, so the order a player does things in doesn't matter. While it runs, <code>G.scripted</code> makes the rival pass its turns, and the scout for the fighting lesson is placed directly in the state, which is the one exception to the rule that only <code>T.apply</code> changes a game.</li>
+<li><code>updates.js</code>: <code>T.Updates</code>, the app's update popup and check.</li>
+<li><code>kit.js</code>: <code>T.UIkit</code>, the helpers every screen uses: <code>h</code> for elements, <code>btn</code>, <code>sheet</code>, <code>toast</code>, file save and pick.</li>
+<li><code>menus.js</code>, <code>hud.js</code>, <code>modscreens.js</code>, <code>multiplayer.js</code>, <code>guide.js</code>, <code>editor.js</code>: one area each. Each adds its public functions to <code>T.UI</code>.</li>
+<li><code>boot.js</code>: wires the controller to the interface and starts the app. Loaded last.</li>
+</ul>
+<h2 id="game-state">Game state<a class="headerlink" href="#game-state" title="Permanent link">#</a></h2>
+<p>A game is one JSON object, <code>S</code>. Nothing outside <code>T.apply(S, action)</code> changes it. Actions are small objects such as <code>{ k: 'move', u: 12, x: 4, y: 7 }</code>.</p>
+<p>Random numbers come from a seeded generator stored inside <code>S</code>. So the same state and the same action give the same result everywhere, which is what saves, replays and multiplayer rely on. <code>T.hash(S)</code> gives a short fingerprint for comparing two devices.</p>
+<h2 id="multiplayer">Multiplayer<a class="headerlink" href="#multiplayer" title="Permanent link">#</a></h2>
+<p>One device hosts and holds the true state. A guest sends the action it wants. The host checks it, applies it and sends it to everyone, and each guest applies the same action to its own copy. Hashes are compared as play goes on, and a guest that differs is sent the full state again.</p>
+<p>There are four ways to connect, all behind the same connection interface in <code>net.js</code>:</p>
+<ul>
+<li><strong>Online room.</strong> A room code and link. The players' browsers connect directly over WebRTC; PeerJS's public server only introduces them, and its TURN servers relay when a direct link is impossible. <code>?sig=host:port</code> in the address points the game at another PeerJS server, which is how <code>test/online.js</code> runs without the internet.</li>
+<li><strong>Direct Wi-Fi link.</strong> The same WebRTC link with no server at all: the phones pass an invite and a reply by QR code.</li>
+<li><strong>Relay.</strong> <code>server/tessarch-lan.js</code>, a small WebSocket relay for one network.</li>
+<li><strong>Shared-link room.</strong> Used only when the game runs as a claude.ai artifact.</li>
+</ul>
+<h2 id="storage">Storage<a class="headerlink" href="#storage" title="Permanent link">#</a></h2>
+<p><code>T.Store</code> wraps IndexedDB and falls back to localStorage. Keys: <code>mods</code>, <code>packs</code>, <code>saves</code>, <code>save:&lt;id&gt;</code>, <code>maps</code>, <code>map:&lt;id&gt;</code>. Sound and tip preferences are in localStorage under <code>tessarch.feel</code>.</p>
+<h2 id="file-formats">File formats<a class="headerlink" href="#file-formats" title="Permanent link">#</a></h2>
+<p><code>tessarch-mod</code>, <code>tessarch-texture-pack</code>, <code>tessarch-save</code> and <code>tessarch-map</code> are JSON. <a href="Modding.html">Modding</a> describes them.</p>
+<h2 id="build-outputs">Build outputs<a class="headerlink" href="#build-outputs" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dist/index.html</code></td>
+<td>The game. Open it or host it anywhere. Attached to every release.</td>
+</tr>
+<tr>
+<td><code>dist/web/</code></td>
+<td>The same game with a web app manifest, icons and a service worker. The website serves it at <code>/play/</code>.</td>
+</tr>
+<tr>
+<td><code>dist/page.html</code></td>
+<td>The same game as a bare document, for publishing as a claude.ai artifact.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="android">Android<a class="headerlink" href="#android" title="Permanent link">#</a></h2>
+<p><code>app/</code> is a small Kotlin app that shows <code>index.html</code> in a WebView. Gradle runs <code>tools/build.js</code> before every build, and reads the version from <code>package.json</code>.</p>
+<ul>
+<li><code>MainActivity.kt</code>: the WebView, the file picker for imports, and the Back button. The page asks it to save a file or copy text by calling <code>prompt('tessarch-save:&lt;name&gt;', text)</code> or <code>prompt('tessarch-copy', text)</code>.</li>
+<li><code>AppUpdater.kt</code> and <code>UpdateBridge.kt</code>: the updater. The page talks to it through <code>window.AndroidUpdate</code>, and <code>src/ui/updates.js</code> has the popup and the settings rows.</li>
+</ul>
+<h2 id="website">Website<a class="headerlink" href="#website" title="Permanent link">#</a></h2>
+<p><code>site/build.py</code> turns <code>site/</code>, the wiki in <code>docs/</code> and <code>CHANGELOG.md</code> into the website, and puts the game at <code>/play/</code>. See <a href="Releasing.html#the-website">Releasing</a>.</p>
+<h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">#</a></h2>
+<p><code>test/run.js</code> runs suites by name. <code>engine</code> runs in Node and plays whole games with every tribe. The others drive the built file in headless Chromium. <a href="Building-and-testing.html#tests">Building and testing</a> lists them.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/tessarch/edit/main/docs/Architecture.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Tessarch is free software under the <a href="https://github.com/lionblaze55/tessarch/blob/main/LICENSE">MIT licence</a>. It is an independent project, not affiliated with any other game or studio.</p>
+    <p><a href="https://github.com/lionblaze55/tessarch">Source</a> · <a href="https://github.com/lionblaze55/tessarch/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

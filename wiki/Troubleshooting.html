@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting · Tessarch wiki</title>
+<meta name="description" content="A free, open-source turn-based strategy game for Android and the browser: nine tribes, mods, a map editor and games with friends over local Wi-Fi.">
+<meta name="theme-color" content="#0d2a38">
+<meta property="og:title" content="Troubleshooting · Tessarch wiki">
+<meta property="og:description" content="A free, open-source turn-based strategy game for Android and the browser: nine tribes, mods, a map editor and games with friends over local Wi-Fi.">
+<meta property="og:image" content="https://lionblaze55.github.io/tessarch/assets/shots/card.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Tessarch</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../play/index.html">Play</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/tessarch" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="How-to-play.html">How to play</a>
+<a href="Tribes.html">Tribes</a>
+<a href="Units.html">Units</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Map-editor.html">Map editor</a>
+<a href="Mods-and-texture-packs.html">Mods and texture packs</a>
+<a href="Troubleshooting.html" aria-current="page">Troubleshooting</a>
+<a href="Modding.html">Modding reference</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">#</a></h1>
+<h2 id="the-update-wont-install">The update won't install<a class="headerlink" href="#the-update-wont-install" title="Permanent link">#</a></h2>
+<p>Android may be asking whether Tessarch is allowed to install apps. Allow it, then tap <strong>Update</strong> again.</p>
+<p>If it says the app conflicts with an existing package, your copy was signed with a different key. That is the case
+for the test builds from before version 1.1.0. Export any saves you want to keep (game menu, <strong>Export this game to another device</strong>), uninstall
+Tessarch, and install from the <a href="https://lionblaze55.github.io/tessarch/download.html">download page</a>. From then on updates install
+over the top.</p>
+<h2 id="room-didnt-answer-or-wasnt-found">"Room didn't answer" or "wasn't found"<a class="headerlink" href="#room-didnt-answer-or-wasnt-found" title="Permanent link">#</a></h2>
+<p>Check the code, and that the host still has the game open. A room closes when the host leaves the game.</p>
+<h2 id="your-networks-wont-connect-to-each-other">"Your networks won't connect to each other"<a class="headerlink" href="#your-networks-wont-connect-to-each-other" title="Permanent link">#</a></h2>
+<p>The two devices found each other but couldn't open a connection, not even through a relay server. This happens on
+some mobile networks and on school or office Wi-Fi. Try once more, then try another network. If you're in the same
+place, use a <a href="Multiplayer.html#local-wi-fi-phone-to-phone">direct Wi-Fi link</a>.</p>
+<h2 id="could-not-reach-the-matchmaking-server">"Could not reach the matchmaking server"<a class="headerlink" href="#could-not-reach-the-matchmaking-server" title="Permanent link">#</a></h2>
+<p>Room codes need the internet, and the public PeerJS server is sometimes down for a while. Direct Wi-Fi links and
+the relay don't use it.</p>
+<h2 id="the-phones-wont-link-over-wi-fi">The phones won't link over Wi-Fi<a class="headerlink" href="#the-phones-wont-link-over-wi-fi" title="Permanent link">#</a></h2>
+<ul>
+<li>Check that both are on the same Wi-Fi, and that it isn't a guest network. Guest and public Wi-Fi usually stops
+  phones from seeing each other. Turn on one phone's hotspot and connect the other to it.</li>
+<li>If direct links keep failing, use <a href="Multiplayer.html#local-wi-fi-with-a-relay">the relay</a>.</li>
+</ul>
+<h2 id="a-mod-wont-install">A mod won't install<a class="headerlink" href="#a-mod-wont-install" title="Permanent link">#</a></h2>
+<p>The message says which field is wrong. The usual causes are a missing comma, an id with capital letters or spaces,
+or a reference to a unit or technology that doesn't exist. <a href="Modding.html#validation-and-testing">Validation and testing</a>
+lists every check.</p>
+<h2 id="a-mod-made-for-10-behaves-oddly">A mod made for 1.0 behaves oddly<a class="headerlink" href="#a-mod-made-for-10-behaves-oddly" title="Permanent link">#</a></h2>
+<p>Version 1.1 renamed many ids. Old mods are translated when they load, as long as they don't contain <code>"api": 2</code>.
+<a href="Modding.html#changes-from-10">Changes from 1.0</a> has the full list.</p>
+<h2 id="no-sound">No sound<a class="headerlink" href="#no-sound" title="Permanent link">#</a></h2>
+<p>Sound starts with your first tap; browsers don't allow it sooner. Check that <strong>Sound effects</strong> is on in Settings and
+that the phone's media volume is up.</p>
+<h2 id="the-layout-looks-wrong-or-the-screen-stays-empty">The layout looks wrong, or the screen stays empty<a class="headerlink" href="#the-layout-looks-wrong-or-the-screen-stays-empty" title="Permanent link">#</a></h2>
+<p>Update <strong>Android System WebView</strong> and Chrome in your app store. The game is drawn by them, and very old versions are
+missing things it uses.</p>
+<h2 id="something-went-wrong">"Something went wrong"<a class="headerlink" href="#something-went-wrong" title="Permanent link">#</a></h2>
+<p>The game hit an error it didn't expect and saved your game first. Reload the page, or close and reopen the app, and
+continue from <strong>Saved games</strong>.</p>
+<h2 id="something-else">Something else<a class="headerlink" href="#something-else" title="Permanent link">#</a></h2>
+<p>Open an issue on <a href="https://github.com/lionblaze55/tessarch/issues">GitHub</a> with your phone, Android or browser version, and what happened.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/tessarch/edit/main/docs/Troubleshooting.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Tessarch is free software under the <a href="https://github.com/lionblaze55/tessarch/blob/main/LICENSE">MIT licence</a>. It is an independent project, not affiliated with any other game or studio.</p>
+    <p><a href="https://github.com/lionblaze55/tessarch">Source</a> · <a href="https://github.com/lionblaze55/tessarch/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

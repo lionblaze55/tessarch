@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multiplayer · Tessarch wiki</title>
+<meta name="description" content="A free, open-source turn-based strategy game for Android and the browser: nine tribes, mods, a map editor and games with friends over local Wi-Fi.">
+<meta name="theme-color" content="#0d2a38">
+<meta property="og:title" content="Multiplayer · Tessarch wiki">
+<meta property="og:description" content="A free, open-source turn-based strategy game for Android and the browser: nine tribes, mods, a map editor and games with friends over local Wi-Fi.">
+<meta property="og:image" content="https://lionblaze55.github.io/tessarch/assets/shots/card.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Tessarch</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../play/index.html">Play</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/tessarch" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="How-to-play.html">How to play</a>
+<a href="Tribes.html">Tribes</a>
+<a href="Units.html">Units</a>
+<a href="Multiplayer.html" aria-current="page">Multiplayer</a>
+<a href="Map-editor.html">Map editor</a>
+<a href="Mods-and-texture-packs.html">Mods and texture packs</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Modding.html">Modding reference</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="multiplayer">Multiplayer<a class="headerlink" href="#multiplayer" title="Permanent link">#</a></h1>
+<p>Up to 16 seats, each a person or a computer player. There are four ways to play together.</p>
+<h2 id="one-phone">One phone<a class="headerlink" href="#one-phone" title="Permanent link">#</a></h2>
+<p>Start a normal game and set more than one seat to <strong>Human</strong>. The game asks you to pass the phone at the end of each
+turn, and hides the map while it changes hands.</p>
+<h2 id="room-code">Room code<a class="headerlink" href="#room-code" title="Permanent link">#</a></h2>
+<p>The quickest way, for friends anywhere. It needs the internet.</p>
+<ol>
+<li>Tap <strong>Multiplayer</strong>, then <strong>Host</strong>. You get a five-letter room code and a link.</li>
+<li>Send the link with <strong>Copy link</strong> or <strong>Share</strong>, show its QR code, or read out the code.</li>
+<li>A friend who opens the link lands on the Join screen with the code filled in, in the app or in a browser. They
+   type a name and tap <strong>Join room</strong>. With only the code, they tap <strong>Multiplayer</strong>, <strong>Join</strong> and enter it.</li>
+<li>When everyone is in, tap <strong>Start game</strong>.</li>
+</ol>
+<p>The room stays open while you play. <strong>Room code and link</strong> in the game menu shows it again, for someone joining late
+or coming back.</p>
+<p>The players' devices connect to each other directly. A public matchmaking server (PeerJS) only introduces them, and
+relays the game when two networks won't connect directly. See <a href="https://lionblaze55.github.io/tessarch/privacy.html">Privacy</a>.</p>
+<h2 id="local-wi-fi-phone-to-phone">Local Wi-Fi, phone to phone<a class="headerlink" href="#local-wi-fi-phone-to-phone" title="Permanent link">#</a></h2>
+<p>No internet and no computer needed. The phones link directly, by passing one code each way.</p>
+<ol>
+<li>Open the game on each phone, all on the same Wi-Fi.</li>
+<li>On one phone tap <strong>Multiplayer</strong>, then <strong>Host</strong>, then <strong>Create an invite</strong>. It shows a QR code. This works even
+   when the room code above couldn't be set up because there's no internet.</li>
+<li>On the other phone tap <strong>Join</strong> and scan the invite, or paste it. That phone then shows a reply.</li>
+<li>Scan or paste the reply on the host. The two are now linked.</li>
+<li>Repeat for each extra phone, then tap <strong>Start game</strong>.</li>
+</ol>
+<h2 id="local-wi-fi-with-a-relay">Local Wi-Fi, with a relay<a class="headerlink" href="#local-wi-fi-with-a-relay" title="Permanent link">#</a></h2>
+<p>Easier for a group, and for phones that refuse to link directly. One computer on the network runs a small relay:</p>
+<pre><code>node server/tessarch-lan.js
+</code></pre>
+<p>It prints an address. Open that address on every phone. One player hosts and reads out a four-letter room code, and
+the others enter it. The relay also runs on an Android phone in Termux.</p>
+<h2 id="good-to-know">Good to know<a class="headerlink" href="#good-to-know" title="Permanent link">#</a></h2>
+<ul>
+<li>The host's phone holds the game. Keep its screen on.</li>
+<li>If someone drops out, the computer plays for them until they rejoin under the same name.</li>
+<li>Everyone needs the same version and the same mods. The host's mods are sent to guests when they join.</li>
+<li>Any player can export the game to a file from the game menu, so it can be continued later or on another phone.</li>
+<li>Guest and public Wi-Fi often stops phones from seeing each other. A phone's hotspot works well when that happens.</li>
+</ul>
+    <p class="edit"><a href="https://github.com/lionblaze55/tessarch/edit/main/docs/Multiplayer.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Tessarch is free software under the <a href="https://github.com/lionblaze55/tessarch/blob/main/LICENSE">MIT licence</a>. It is an independent project, not affiliated with any other game or studio.</p>
+    <p><a href="https://github.com/lionblaze55/tessarch">Source</a> · <a href="https://github.com/lionblaze55/tessarch/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

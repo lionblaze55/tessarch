@@ -1,0 +1,1851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tessarch Modding Reference · Tessarch wiki</title>
+<meta name="description" content="A free, open-source turn-based strategy game for Android and the browser: nine tribes, mods, a map editor and games with friends over local Wi-Fi.">
+<meta name="theme-color" content="#0d2a38">
+<meta property="og:title" content="Tessarch Modding Reference · Tessarch wiki">
+<meta property="og:description" content="A free, open-source turn-based strategy game for Android and the browser: nine tribes, mods, a map editor and games with friends over local Wi-Fi.">
+<meta property="og:image" content="https://lionblaze55.github.io/tessarch/assets/shots/card.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Tessarch</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../play/index.html">Play</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/tessarch" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="How-to-play.html">How to play</a>
+<a href="Tribes.html">Tribes</a>
+<a href="Units.html">Units</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Map-editor.html">Map editor</a>
+<a href="Mods-and-texture-packs.html">Mods and texture packs</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Modding.html" aria-current="page">Modding reference</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="tessarch-modding-reference">Tessarch Modding Reference<a class="headerlink" href="#tessarch-modding-reference" title="Permanent link">#</a></h1>
+<p>Version 1.0 · November 8, 2026</p>
+<p>A Tessarch mod is one JSON object that is deep-merged over the core rules, so a mod states only what it adds or changes. The core game ships in the same format: open <strong>Mods</strong>, then <strong>Export the core rules as a mod template</strong> to get every default value as a starting file.</p>
+<h2 id="how-mods-work">How mods work<a class="headerlink" href="#how-mods-work" title="Permanent link">#</a></h2>
+<h3 id="load-order">Load order<a class="headerlink" href="#load-order" title="Permanent link">#</a></h3>
+<p>The game builds its rule set at the start of every game, every load and every multiplayer join:</p>
+<ol>
+<li>Start from the core rules (<code>id: "base"</code>).</li>
+<li>Take each enabled mod in the order shown on the <strong>Mods</strong> screen, top to bottom. A mod listed in another mod's <code>requires</code> is moved ahead of it.</li>
+<li>For each mod, deep-merge its <code>content</code>, then apply its <code>remove</code> list.</li>
+<li>Build the final lists of tribes and technologies from the result.</li>
+</ol>
+<p>A later mod wins any conflict. Players reorder mods with the <strong>Up</strong> button.</p>
+<h3 id="merge-rules">Merge rules<a class="headerlink" href="#merge-rules" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Value in the mod</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Object</td>
+<td>Merged key by key into the existing object. Keys the mod leaves out keep their values.</td>
+</tr>
+<tr>
+<td>Array</td>
+<td>Replaces the whole existing array. It is never appended to.</td>
+</tr>
+<tr>
+<td>Number, string, boolean or <code>null</code></td>
+<td>Replaces the existing value.</td>
+</tr>
+<tr>
+<td>Key named <code>__proto__</code>, <code>constructor</code> or <code>prototype</code></td>
+<td>Ignored.</td>
+</tr>
+</tbody>
+</table>
+<p>So <code>{"units": {"warrior": {"atk": 3}}}</code> changes one number and keeps every other warrior field. But <code>{"units": {"warrior": {"skills": ["charge"]}}}</code> replaces the warrior's whole skill list, and anything in <code>rewards</code> replaces all city rewards (it is an array).</p>
+<h3 id="removing-content">Removing content<a class="headerlink" href="#removing-content" title="Permanent link">#</a></h3>
+<p><code>remove</code> maps a section name to a list of ids to delete after the mod's <code>content</code> is merged:</p>
+<pre><code class="language-json">&quot;remove&quot;: { &quot;tribes&quot;: [&quot;vorn&quot;], &quot;units&quot;: [&quot;shade&quot;] }
+</code></pre>
+<p>A later mod can add a removed id back. Removing something that other content still points at (a unit whose tech is removed, an action whose building is removed) leaves a broken reference, so remove both or repoint the survivor.</p>
+<h3 id="where-mods-travel">Where mods travel<a class="headerlink" href="#where-mods-travel" title="Permanent link">#</a></h3>
+<ul>
+<li><strong>Saved games</strong> store a full copy of every mod they were started with. A save opens on any device with the right rules, even where the mod was never installed.</li>
+<li><strong>Multiplayer:</strong> the host's enabled mods are sent to every guest when the game starts. Guests use them for that game only and do not keep them.</li>
+<li><strong>Texture packs</strong> are personal. They change art, never rules, so each player in a shared game can use different packs.</li>
+</ul>
+<p>Every player in a multiplayer game must apply exactly the same rules, because each device replays every action from the same starting state. Never make a rule depend on anything outside the mod file.</p>
+<h2 id="file-formats-and-packaging">File formats and packaging<a class="headerlink" href="#file-formats-and-packaging" title="Permanent link">#</a></h2>
+<h3 id="the-mod-object">The mod object<a class="headerlink" href="#the-mod-object" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Required</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>format</code></td>
+<td>Yes</td>
+<td>Always <code>"tessarch-mod"</code>.</td>
+</tr>
+<tr>
+<td><code>api</code></td>
+<td>Yes for new mods</td>
+<td>Always <code>2</code>. It tells the game the mod uses the current ids. A mod without it is treated as a 1.0 mod and its old ids are translated, see <a href="#changes-from-10">Changes from 1.0</a>.</td>
+</tr>
+<tr>
+<td><code>id</code></td>
+<td>Yes</td>
+<td>1–48 characters: lowercase letters, digits, <code>-</code> and <code>_</code>, starting with a letter or digit. <code>base</code> is reserved. Installing a mod with an existing id replaces it.</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td>Yes</td>
+<td>Shown on the Mods screen.</td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td>No</td>
+<td>A version string such as <code>"1.2.0"</code>. Changing it changes the rules fingerprint.</td>
+</tr>
+<tr>
+<td><code>author</code>, <code>description</code></td>
+<td>No</td>
+<td>Shown on the Mods screen.</td>
+</tr>
+<tr>
+<td><code>requires</code></td>
+<td>No</td>
+<td>A list of mod ids that must load first. A missing one is a warning, not an error.</td>
+</tr>
+<tr>
+<td><code>content</code></td>
+<td>No</td>
+<td>The sections to merge: <code>rules</code>, <code>tribes</code>, <code>units</code>, <code>skills</code>, <code>techs</code>, <code>terrains</code>, <code>resources</code>, <code>buildings</code>, <code>actions</code>, <code>rewards</code>, <code>tasks</code>, <code>maps</code>, <code>layouts</code>.</td>
+</tr>
+<tr>
+<td><code>remove</code></td>
+<td>No</td>
+<td>Section name to list of ids to delete.</td>
+</tr>
+<tr>
+<td><code>textures</code></td>
+<td>No</td>
+<td>Images keyed by texture key, the same as a texture pack. They apply whenever the mod is enabled.</td>
+</tr>
+</tbody>
+</table>
+<p>The smallest valid mod:</p>
+<pre><code class="language-json">{ &quot;format&quot;: &quot;tessarch-mod&quot;, &quot;api&quot;: 2, &quot;id&quot;: &quot;faster-riders&quot;, &quot;name&quot;: &quot;Faster riders&quot;, &quot;version&quot;: &quot;1.0.0&quot;,
+  &quot;content&quot;: { &quot;units&quot;: { &quot;rider&quot;: { &quot;mv&quot;: 3 } } } }
+</code></pre>
+<h3 id="zip-mods">Zip mods<a class="headerlink" href="#zip-mods" title="Permanent link">#</a></h3>
+<p>A zip carries art as image files instead of inline data. It needs a <code>manifest.json</code> (or <code>mod.json</code> / <code>pack.json</code>) holding the mod object. The game then turns every image in the zip into a texture:</p>
+<ul>
+<li>The key is the image's path relative to the manifest, with the extension removed, a leading <code>textures/</code> removed, and <code>/</code> turned into <code>.</code>. So <code>textures/unit/warrior.png</code> becomes <code>unit.warrior</code>, and <code>art/building/farm.webp</code> becomes <code>art.building.farm</code>.</li>
+<li>A manifest entry can point at a file by name instead: <code>"textures": { "unit.warrior.ixara": { "src": "art/hunter.png", "w": 58 } }</code>. The file is read in and the size settings are kept.</li>
+<li>Accepted images: PNG, JPEG, WebP, GIF and SVG. Both stored and deflate-compressed zip entries work.</li>
+</ul>
+<h3 id="texture-packs">Texture packs<a class="headerlink" href="#texture-packs" title="Permanent link">#</a></h3>
+<p>A texture pack uses <code>"format": "tessarch-texture-pack"</code> with <code>id</code>, <code>name</code>, an optional <code>palette</code> and <code>textures</code>. It never changes rules. The Art section lists every key.</p>
+<h3 id="installing">Installing<a class="headerlink" href="#installing" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mods screen</td>
+<td><strong>Choose file</strong> takes a <code>.json</code> or <code>.zip</code>. Or paste the JSON and tap <strong>Install pasted JSON</strong>. The game reads <code>format</code> and routes texture packs to the Texture packs screen.</td>
+</tr>
+<tr>
+<td>Tribe creator</td>
+<td><strong>Mods</strong>, then <strong>Create a tribe</strong> builds a one-tribe mod from a form. <strong>Save as file</strong> exports it to start a hand-written mod from.</td>
+</tr>
+<tr>
+<td>Saved games and multiplayer</td>
+<td>Mods arrive automatically and are not installed.</td>
+</tr>
+</tbody>
+</table>
+<p>Installed mods live in the browser's own storage (IndexedDB, falling back to localStorage) on that device. In the Android app they live inside the app's storage.</p>
+<h2 id="global-rules">Global rules<a class="headerlink" href="#global-rules" title="Permanent link">#</a></h2>
+<p><code>content.rules</code> holds every economy and combat number that is not tied to one unit or tribe. Change one key and the rest keep their defaults.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th>What it controls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>startStars</code></td>
+<td>5</td>
+<td>Stars each player starts with, before the tribe's <code>perks.startStars</code>.</td>
+</tr>
+<tr>
+<td><code>startRevealRadius</code></td>
+<td>2</td>
+<td>Tiles revealed around each capital at the start.</td>
+</tr>
+<tr>
+<td><code>techBase</code></td>
+<td>4</td>
+<td>Tech cost = tier × number of cities + <code>techBase</code>.</td>
+</tr>
+<tr>
+<td><code>scholarshipDiscount</code></td>
+<td>0.33</td>
+<td>Share taken off tech costs once the player knows the tech with id <code>scholarship</code>.</td>
+</tr>
+<tr>
+<td><code>renownTurns</code></td>
+<td>30</td>
+<td>Game length in Renown mode.</td>
+</tr>
+<tr>
+<td><code>hitFactor</code></td>
+<td>4.5</td>
+<td>Overall damage scale in the combat formula.</td>
+</tr>
+<tr>
+<td><code>garrisonBonus</code></td>
+<td>1.5</td>
+<td>Defence multiplier for a unit with <code>garrison</code> in its own city.</td>
+</tr>
+<tr>
+<td><code>wallBonus</code></td>
+<td>4</td>
+<td>That multiplier when the city has walls.</td>
+</tr>
+<tr>
+<td><code>terrainBonus</code></td>
+<td>1.5</td>
+<td>Defence multiplier on terrain whose <code>defTech</code> the defender knows.</td>
+</tr>
+<tr>
+<td><code>recoverInBorders</code></td>
+<td>4</td>
+<td>Health restored by Recover inside your borders.</td>
+</tr>
+<tr>
+<td><code>recoverOutside</code></td>
+<td>2</td>
+<td>Health restored by Recover elsewhere.</td>
+</tr>
+<tr>
+<td><code>healOther</code></td>
+<td>4</td>
+<td>Health a unit with <code>mend</code> gives each friend next to it.</td>
+</tr>
+<tr>
+<td><code>vetKills</code></td>
+<td>3</td>
+<td>Kills before a unit can be promoted to veteran.</td>
+</tr>
+<tr>
+<td><code>vetHp</code></td>
+<td>5</td>
+<td>Maximum health a promotion adds.</td>
+</tr>
+<tr>
+<td><code>unitCapBonus</code></td>
+<td>1</td>
+<td>A city supports level + this many units.</td>
+</tr>
+<tr>
+<td><code>villageDensity</code></td>
+<td>22</td>
+<td>Map generator: about one village per this many land tiles.</td>
+</tr>
+<tr>
+<td><code>ruinDensity</code></td>
+<td>70</td>
+<td>Map generator: about one ruin per this many tiles.</td>
+</tr>
+<tr>
+<td><code>score</code></td>
+<td>object</td>
+<td>Points per tech tier (<code>tier</code> 100), explored tile (<code>tile</code> 5), city (<code>city</code> 100), city level (<code>cityLevel</code> 50), star of unit cost (<code>unitCost</code> 5), park (<code>park</code> 250) and temple level (<code>templeLevel</code> 50).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="economy-formulas">Economy formulas<a class="headerlink" href="#economy-formulas" title="Permanent link">#</a></h3>
+<ul>
+<li><strong>Income</strong> per turn = sum over cities of (level + 1 if capital + reward income + building income). A city with an enemy unit standing in it earns nothing.</li>
+<li><strong>Computer bonus</strong>: computer players earn +1 star a turn on Hard and +3 on Crazy.</li>
+<li><strong>City growth</strong>: a city at level L levels up when its population reaches L + 1. Extra population carries over. Each level-up offers a reward.</li>
+<li><strong>Road connections</strong>: each city linked to the capital by roads, bridges, its own cities or ports gives +1 population to both that city and the capital. Two ports link across up to 5 water tiles.</li>
+</ul>
+<h2 id="tribes">Tribes<a class="headerlink" href="#tribes" title="Permanent link">#</a></h2>
+<p>A tribe is an entry in <code>content.tribes</code>, keyed by its id. Every tribe is playable from the start; there is no unlocking. The id is stored in saves, so never rename a released tribe's id.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Required</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>Yes</td>
+<td>Display name.</td>
+</tr>
+<tr>
+<td><code>color</code></td>
+<td>Yes</td>
+<td>Hex colour for borders, buildings, banners and clothing, such as <code>"#d6336c"</code>.</td>
+</tr>
+<tr>
+<td><code>color2</code></td>
+<td>No</td>
+<td>Darker hex colour for trim, legs and flags. Defaults to a darkened <code>color</code>.</td>
+</tr>
+<tr>
+<td><code>skin</code></td>
+<td>No</td>
+<td>Hex skin colour for figures.</td>
+</tr>
+<tr>
+<td><code>desc</code></td>
+<td>No</td>
+<td>A sentence about who they are, shown in the tribe picker.</td>
+</tr>
+<tr>
+<td><code>play</code></td>
+<td>No</td>
+<td>Two or three sentences on how to play them, shown under <code>desc</code>. The picker works out the start, bonuses and common resources from the data, so there is no need to list those.</td>
+</tr>
+<tr>
+<td><code>startTech</code></td>
+<td>No</td>
+<td>A tech id the tribe starts with. Its prerequisites are not granted.</td>
+</tr>
+<tr>
+<td><code>startUnit</code></td>
+<td>No</td>
+<td>A unit id placed in the capital. Defaults to <code>warrior</code>.</td>
+</tr>
+<tr>
+<td><code>perks</code></td>
+<td>No</td>
+<td>Starting bonuses (table below).</td>
+</tr>
+<tr>
+<td><code>climate</code></td>
+<td>No</td>
+<td>Colours and terrain mix of the tribe's homeland.</td>
+</tr>
+<tr>
+<td><code>art</code></td>
+<td>No</td>
+<td>Figure, headwear, tree and house styles. See the Art section.</td>
+</tr>
+<tr>
+<td><code>cities</code></td>
+<td>No</td>
+<td>City names in founding order. When they run out, the first name gets a number.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="perks">Perks<a class="headerlink" href="#perks" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>startStars</code></td>
+<td>number</td>
+<td>Added to the global <code>startStars</code>; may be negative.</td>
+</tr>
+<tr>
+<td><code>techDiscount</code></td>
+<td>number</td>
+<td>Stars taken off every tech cost (minimum cost 1).</td>
+</tr>
+<tr>
+<td><code>freeTechs</code></td>
+<td>list of tech ids</td>
+<td>Extra techs known at the start.</td>
+</tr>
+<tr>
+<td><code>startUnits</code></td>
+<td>list of unit ids</td>
+<td>Extra units placed on free land next to the capital.</td>
+</tr>
+<tr>
+<td><code>trainDiscount</code></td>
+<td>unit id to number</td>
+<td>Stars taken off that unit's training cost.</td>
+</tr>
+<tr>
+<td><code>unitOverrides</code></td>
+<td>unit id to partial unit</td>
+<td>Merged over that unit for this tribe only, for example <code>{ "defender": { "def": 3.5 } }</code>.</td>
+</tr>
+<tr>
+<td><code>waterBias</code></td>
+<td>number</td>
+<td>Adds to the map's water share, averaged over the tribes in the game.</td>
+</tr>
+<tr>
+<td><code>growth</code></td>
+<td>resource id</td>
+<td>The resource every capital is promised (see below).</td>
+</tr>
+<tr>
+<td><code>growthCount</code></td>
+<td>number</td>
+<td>How many of it are promised. Default 2.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="growth-guarantee">Growth guarantee<a class="headerlink" href="#growth-guarantee" title="Permanent link">#</a></h3>
+<p>Every capital can level up with at most one technology. The map generator places <code>growthCount</code> tiles of the tribe's growth resource inside the capital's first borders, reshaping terrain if it must:</p>
+<ol>
+<li>If the start tech or a free tech harvests a resource for population (an action with <code>pop</code> and <code>need.resource</code>), that resource is used and is ready on turn one.</li>
+<li>Otherwise <code>perks.growth</code> is used.</li>
+<li>Otherwise the game picks the first-tier harvest whose resource the climate favours most.</li>
+</ol>
+<p>To stay fair, a tribe whose start tech harvests nothing should name a <code>growth</code> resource whose harvesting tech is tier 1, so it can be researched with the starting 5 stars.</p>
+<h3 id="climate">Climate<a class="headerlink" href="#climate" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ground</code></td>
+<td>Hex colour of field tiles.</td>
+</tr>
+<tr>
+<td><code>forest</code>, <code>trunk</code></td>
+<td>Leaf and trunk colours.</td>
+</tr>
+<tr>
+<td><code>mountain</code>, <code>snow</code></td>
+<td>Rock and peak colours.</td>
+</tr>
+<tr>
+<td><code>mods</code></td>
+<td>Multipliers on how often things appear on this tribe's land. Keys <code>forest</code> and <code>mountain</code> change terrain; resource ids such as <code>fruit</code> or <code>fish</code> change resources; a modded terrain id changes that terrain. 1 is normal, 0.5 half, 1.8 nearly double.</td>
+</tr>
+</tbody>
+</table>
+<p>Each tile takes the climate of the nearest capital, so a tribe's homeland looks and plays like its climate.</p>
+<h2 id="units-and-skills">Units and skills<a class="headerlink" href="#units-and-skills" title="Permanent link">#</a></h2>
+<h3 id="unit-fields">Unit fields<a class="headerlink" href="#unit-fields" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>string</td>
+<td>Display name.</td>
+</tr>
+<tr>
+<td><code>hp</code></td>
+<td>number</td>
+<td>Maximum health. Ships use 0 because they keep their cargo's health.</td>
+</tr>
+<tr>
+<td><code>atk</code>, <code>def</code></td>
+<td>number</td>
+<td>Attack and defence. Decimals such as 3.5 are fine.</td>
+</tr>
+<tr>
+<td><code>mv</code></td>
+<td>number</td>
+<td>Movement: tiles per turn on open ground.</td>
+</tr>
+<tr>
+<td><code>rng</code></td>
+<td>number</td>
+<td>Attack range in tiles, counted with diagonals (1 = next to it).</td>
+</tr>
+<tr>
+<td><code>cost</code></td>
+<td>number</td>
+<td>Stars to train.</td>
+</tr>
+<tr>
+<td><code>tech</code></td>
+<td>tech id</td>
+<td>Needed to train it. Leave it out for a unit available from the start.</td>
+</tr>
+<tr>
+<td><code>skills</code></td>
+<td>list of skill ids</td>
+<td>Behaviours, from the table below.</td>
+</tr>
+<tr>
+<td><code>naval</code></td>
+<td>boolean</td>
+<td>A ship: moves only on water and lands on the shore.</td>
+</tr>
+<tr>
+<td><code>noTrain</code></td>
+<td>boolean</td>
+<td>Not offered in cities. Gained only from rewards, ruins or upgrades.</td>
+</tr>
+<tr>
+<td><code>upgrades</code></td>
+<td>list</td>
+<td>Ship upgrades at a port: <code>[{ "to": "warship", "cost": 15, "tech": "navigation" }]</code>.</td>
+</tr>
+<tr>
+<td><code>art</code></td>
+<td>object</td>
+<td>How it is drawn. See the Art section.</td>
+</tr>
+</tbody>
+</table>
+<p>The unit <code>warrior</code> must exist: ruins and landing ships fall back to it. The unit <code>raft</code> is what a land unit becomes when it steps onto a friendly port.</p>
+<h3 id="movement">Movement<a class="headerlink" href="#movement" title="Permanent link">#</a></h3>
+<ul>
+<li>Each turn a unit has <code>mv</code> × 2 movement points. Open ground costs 2. A step from road (or city) to road (or city) costs 1.</li>
+<li>Entering terrain with <code>stop: true</code> (forest, mountain) ends the move unless the tile has a road or the unit has <code>pathfinder</code>.</li>
+<li>Stepping next to a visible enemy ends the move unless the unit has <code>slip</code>.</li>
+<li>A unit may move then attack only with <code>charge</code>, and attack then move only with <code>withdraw</code>.</li>
+</ul>
+<h3 id="combat-formula">Combat formula<a class="headerlink" href="#combat-formula" title="Permanent link">#</a></h3>
+<p>The attacker deals damage; the defender strikes back if it survives, is in range, has attack above 0 and lacks <code>unwieldy</code>. Health scales both sides.</p>
+<pre><code class="language-text">a = atk_A × hp_A / maxHp_A
+d = def_D × hp_D / maxHp_D × bonus_D
+damage      = round(a / (a + d) × atk_A × hitFactor)
+retaliation = round(d / (a + d) × def_D × hitFactor)
+</code></pre>
+<p>The defence bonus is <code>wallBonus</code> or <code>garrisonBonus</code> for a unit with <code>garrison</code> in its own city, else <code>terrainBonus</code> on terrain whose <code>defTech</code> the defender knows, else 1. A melee attacker (range 1, not <code>unwieldy</code>) that kills moves onto the empty tile.</p>
+<h3 id="skills-with-engine-behaviour">Skills with engine behaviour<a class="headerlink" href="#skills-with-engine-behaviour" title="Permanent link">#</a></h3>
+<p>Only these skill ids do anything. A mod can add other ids to <code>skills</code> for description only; the validator warns about them.</p>
+<table>
+<thead>
+<tr>
+<th>Skill</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>charge</code></td>
+<td>Can attack after moving.</td>
+</tr>
+<tr>
+<td><code>withdraw</code></td>
+<td>Can move one more step after attacking.</td>
+</tr>
+<tr>
+<td><code>rampage</code></td>
+<td>Can attack again after a kill.</td>
+</tr>
+<tr>
+<td><code>garrison</code></td>
+<td>Gets the city defence bonus.</td>
+</tr>
+<tr>
+<td><code>unwieldy</code></td>
+<td>Never strikes back.</td>
+</tr>
+<tr>
+<td><code>stealth</code></td>
+<td>Unseen by enemies unless one stands next to it; attacking reveals it for a round.</td>
+</tr>
+<tr>
+<td><code>pathfinder</code></td>
+<td>Forests and mountains do not stop its movement.</td>
+</tr>
+<tr>
+<td><code>slip</code></td>
+<td>Ignores enemy zones of control.</td>
+</tr>
+<tr>
+<td><code>farsight</code></td>
+<td>Sees 2 tiles away instead of 1.</td>
+</tr>
+<tr>
+<td><code>mend</code></td>
+<td>Gets a Heal others action for <code>healOther</code> health on each friend next to it.</td>
+</tr>
+<tr>
+<td><code>sway</code></td>
+<td>Its attack turns the target to your side instead of damaging it. Works with attack 0.</td>
+</tr>
+<tr>
+<td><code>blast</code></td>
+<td>Also deals half damage to enemies next to the target.</td>
+</tr>
+<tr>
+<td><code>seaborne</code></td>
+<td>Moves on water.</td>
+</tr>
+<tr>
+<td><code>transport</code></td>
+<td>Marks a ship that carries a land unit (description).</td>
+</tr>
+</tbody>
+</table>
+<p><code>content.skills</code> maps a skill id to the sentence the game shows for it. Change the sentence to reword a skill; adding an entry does not create behaviour.</p>
+<h2 id="technologies">Technologies<a class="headerlink" href="#technologies" title="Permanent link">#</a></h2>
+<p>A tech is an entry in <code>content.techs</code>: <code>{ "name": "Pyromancy", "tier": 3, "requires": "archery", "desc": "Train flame throwers." }</code>. The in-game tree draws itself from <code>requires</code>, so a new tech only needs a parent.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>Display name.</td>
+</tr>
+<tr>
+<td><code>tier</code></td>
+<td>Cost tier. Cost = tier × number of cities + <code>techBase</code> (4), less the tribe's <code>techDiscount</code>, less a third after <code>scholarship</code>, minimum 1.</td>
+</tr>
+<tr>
+<td><code>requires</code></td>
+<td>The parent tech id, or <code>null</code> for a root. A list of ids means all of them are needed.</td>
+</tr>
+<tr>
+<td><code>desc</code></td>
+<td>One sentence shown on the tech card.</td>
+</tr>
+</tbody>
+</table>
+<p>A tech does nothing by itself. Things point at it: a unit's <code>tech</code>, an action's <code>tech</code>, a terrain's <code>needTech</code> or <code>defTech</code>, an upgrade's <code>tech</code>. The tech card lists everything that points at it automatically.</p>
+<h3 id="tech-ids-the-engine-knows-by-name">Tech ids the engine knows by name<a class="headerlink" href="#tech-ids-the-engine-knows-by-name" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Hard-coded effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>scholarship</code></td>
+<td>Later techs cost <code>scholarshipDiscount</code> less.</td>
+</tr>
+<tr>
+<td><code>devotion</code></td>
+<td>Units can be disbanded for half their cost.</td>
+</tr>
+<tr>
+<td><code>fishing</code></td>
+<td>Land units may step onto a friendly port and board a raft.</td>
+</tr>
+</tbody>
+</table>
+<p>Removing one of these removes its effect. Keeping the id while changing its name, tier or parent keeps the effect.</p>
+<h3 id="the-core-tree">The core tree<a class="headerlink" href="#the-core-tree" title="Permanent link">#</a></h3>
+<p>Five roots at tier 1, each with two tier-2 children, each with one tier-3 child:</p>
+<table>
+<thead>
+<tr>
+<th>Tier 1 root</th>
+<th>Tier 2</th>
+<th>Tier 3 under it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cultivation</code> Cultivation</td>
+<td><code>farming</code> Farming</td>
+<td><code>construction</code> Construction</td>
+</tr>
+<tr>
+<td></td>
+<td><code>shieldwall</code> Shieldwall</td>
+<td><code>subterfuge</code> Subterfuge</td>
+</tr>
+<tr>
+<td><code>hunting</code> Hunting</td>
+<td><code>archery</code> Archery</td>
+<td><code>druidry</code> Druidry</td>
+</tr>
+<tr>
+<td></td>
+<td><code>forestry</code> Forestry</td>
+<td><code>engineering</code> Engineering</td>
+</tr>
+<tr>
+<td><code>climbing</code> Climbing</td>
+<td><code>mining</code> Mining</td>
+<td><code>smithing</code> Smithing</td>
+</tr>
+<tr>
+<td></td>
+<td><code>pilgrimage</code> Pilgrimage</td>
+<td><code>scholarship</code> Scholarship</td>
+</tr>
+<tr>
+<td><code>fishing</code> Fishing</td>
+<td><code>sailing</code> Sailing</td>
+<td><code>navigation</code> Navigation</td>
+</tr>
+<tr>
+<td></td>
+<td><code>harpooning</code> Harpooning</td>
+<td><code>tidecraft</code> Tidecraft</td>
+</tr>
+<tr>
+<td><code>riding</code> Riding</td>
+<td><code>roads</code> Roads</td>
+<td><code>trade</code> Trade</td>
+</tr>
+<tr>
+<td></td>
+<td><code>devotion</code> Devotion</td>
+<td><code>heraldry</code> Heraldry</td>
+</tr>
+</tbody>
+</table>
+<p>Cost = tier × number of cities + 4.</p>
+<p>A new branch is one tier-1 tech with <code>requires: null</code>; a new leaf is any tech whose <code>requires</code> names an existing one.</p>
+<h2 id="terrain-resources-and-map-generation">Terrain, resources and map generation<a class="headerlink" href="#terrain-resources-and-map-generation" title="Permanent link">#</a></h2>
+<h3 id="terrains">Terrains<a class="headerlink" href="#terrains" title="Permanent link">#</a></h3>
+<p>The five core terrains are <code>field</code>, <code>forest</code>, <code>mountain</code>, <code>shallow</code> and <code>ocean</code>. They cannot be removed, but their fields can be changed.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>Display name.</td>
+</tr>
+<tr>
+<td><code>land</code> / <code>water</code></td>
+<td>Set exactly one to <code>true</code>. Land units walk on land; ships and <code>seaborne</code> units on water.</td>
+</tr>
+<tr>
+<td><code>stop</code></td>
+<td>Entering ends the move (unless the tile has a road or the unit has <code>pathfinder</code>).</td>
+</tr>
+<tr>
+<td><code>needTech</code></td>
+<td>Tech needed to enter.</td>
+</tr>
+<tr>
+<td><code>defTech</code></td>
+<td>Tech that gives units here the <code>terrainBonus</code>.</td>
+</tr>
+<tr>
+<td><code>vision</code></td>
+<td>Extra sight range for a unit standing here.</td>
+</tr>
+<tr>
+<td><code>color</code></td>
+<td>Hex colour of a modded terrain's ground. Core land terrains take the tribe climate colour instead.</td>
+</tr>
+<tr>
+<td><code>gen</code></td>
+<td>Map generation for a modded terrain: <code>{ "on": "field", "chance": 0.08 }</code> turns that share of the named terrain into this one. Climate <code>mods</code> with this terrain's id scale the chance.</td>
+</tr>
+</tbody>
+</table>
+<p>A modded land terrain is drawn as flat ground in its <code>color</code>, and a modded water terrain as water. Give it a texture to draw more.</p>
+<h3 id="resources">Resources<a class="headerlink" href="#resources" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>Display name.</td>
+</tr>
+<tr>
+<td><code>terrain</code></td>
+<td>The terrain it appears on.</td>
+</tr>
+<tr>
+<td><code>gen</code></td>
+<td>Chance per matching tile next to a capital or village.</td>
+</tr>
+<tr>
+<td><code>wild</code></td>
+<td>Chance per matching tile elsewhere.</td>
+</tr>
+<tr>
+<td><code>color</code></td>
+<td>Colour of the generic gem drawn for a modded resource with no texture.</td>
+</tr>
+</tbody>
+</table>
+<p>A resource does nothing until an action harvests it (<code>need.resource</code>). A resource on a terrain with no matching tiles never appears.</p>
+<h3 id="map-generation-in-order">Map generation, in order<a class="headerlink" href="#map-generation-in-order" title="Permanent link">#</a></h3>
+<ol>
+<li>A height field and the preset's <code>water</code> share split land from water. Water next to land becomes <code>shallow</code>; the rest is <code>ocean</code>.</li>
+<li>Capitals spread over a grid. Each tile takes the climate of the nearest capital.</li>
+<li>Mountains and forests appear by climate <code>mods</code>, then modded terrains by their <code>gen</code>.</li>
+<li>Villages are placed about one per <code>villageDensity</code> land tiles, at least 3 tiles from any settlement.</li>
+<li>Resources are rolled: <code>gen</code> near settlements, <code>wild</code> elsewhere, each scaled by climate <code>mods</code>.</li>
+<li>Every capital gets fruit, game, fish and crops nearby where its terrain allows.</li>
+<li>Ruins are placed, then cities are founded and borders claimed.</li>
+<li>Each capital receives its tribe's growth guarantee.</li>
+</ol>
+<p>The generator uses the game's seeded random numbers, so the same seed and rules always give the same map.</p>
+<h2 id="tile-actions-and-buildings">Tile actions and buildings<a class="headerlink" href="#tile-actions-and-buildings" title="Permanent link">#</a></h2>
+<p>Everything a player does to a tile is an action in <code>content.actions</code>: harvesting, building, clearing, roads. An action has conditions in <code>need</code> and effects in its other fields. It shows up in the tile panel whenever its <code>need</code> matches the tile.</p>
+<h3 id="action-fields">Action fields<a class="headerlink" href="#action-fields" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>Button label.</td>
+</tr>
+<tr>
+<td><code>tech</code></td>
+<td>Tech needed. Without it the button shows, greyed out, with the reason.</td>
+</tr>
+<tr>
+<td><code>cost</code></td>
+<td>Stars spent.</td>
+</tr>
+<tr>
+<td><code>need</code></td>
+<td>Conditions on the tile (next table).</td>
+</tr>
+<tr>
+<td><code>pop</code></td>
+<td>Population added to the city that owns the tile.</td>
+</tr>
+<tr>
+<td><code>stars</code></td>
+<td>Stars gained.</td>
+</tr>
+<tr>
+<td><code>building</code></td>
+<td>Building id placed on the tile, or <code>null</code> to remove the building there.</td>
+</tr>
+<tr>
+<td><code>terrain</code></td>
+<td>Terrain id the tile becomes.</td>
+</tr>
+<tr>
+<td><code>resource</code></td>
+<td>Resource id the tile gets, or <code>null</code> to clear it. Harvests set this to <code>null</code>.</td>
+</tr>
+<tr>
+<td><code>road</code></td>
+<td><code>true</code> builds a road (on water: a bridge).</td>
+</tr>
+<tr>
+<td><code>unit</code></td>
+<td><code>true</code> means one of your units must stand on the tile, and that unit's turn is used up. Used for harvesting whales from a ship.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="conditions-in-need">Conditions in <code>need</code><a class="headerlink" href="#conditions-in-need" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>The tile must…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>terrain</code></td>
+<td>be one of these terrain ids (a list).</td>
+</tr>
+<tr>
+<td><code>resource</code></td>
+<td>hold this resource.</td>
+</tr>
+<tr>
+<td><code>empty</code></td>
+<td>have no building, city, village, ruin or resource.</td>
+</tr>
+<tr>
+<td><code>hasBuilding</code></td>
+<td>have a building.</td>
+</tr>
+<tr>
+<td><code>adjacent</code></td>
+<td>be next to a building with this id.</td>
+</tr>
+<tr>
+<td><code>noRoad</code></td>
+<td>have no road yet.</td>
+</tr>
+<tr>
+<td><code>noCity</code></td>
+<td>not be a city or village.</td>
+</tr>
+<tr>
+<td><code>anyBorder</code></td>
+<td>be neutral or yours. Without this key the tile must be inside your borders.</td>
+</tr>
+<tr>
+<td><code>monument</code></td>
+<td>have a completed task the player has not yet raised a monument for.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="buildings">Buildings<a class="headerlink" href="#buildings" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>Display name.</td>
+</tr>
+<tr>
+<td><code>score</code></td>
+<td>Score while standing.</td>
+</tr>
+<tr>
+<td><code>income</code></td>
+<td>Stars per turn for the owning city.</td>
+</tr>
+<tr>
+<td><code>popAdj</code></td>
+<td>Id of a building it multiplies: +1 population for each such building next to it when it is built, and +1 more whenever one is built next to it later.</td>
+</tr>
+<tr>
+<td><code>incomeAdj</code></td>
+<td>Id of a building it feeds on: +1 star per turn for each such building next to it.</td>
+</tr>
+<tr>
+<td><code>uniquePerCity</code></td>
+<td>Only one per city.</td>
+</tr>
+<tr>
+<td><code>temple</code></td>
+<td>Gains a level every 3 turns, up to 5, each worth <code>score.templeLevel</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ids-the-engine-knows-by-name">Ids the engine knows by name<a class="headerlink" href="#ids-the-engine-knows-by-name" title="Permanent link">#</a></h3>
+<ul>
+<li><code>port</code> lets land units board rafts, links cities across water, and is where ships upgrade.</li>
+<li><code>monument</code> counts toward tasks: each completed task allows one.</li>
+<li>The action <code>whale</code> and any action with <code>unit: true</code> act from a unit, not from the tile panel.</li>
+</ul>
+<p>To add a harvest that grows cities, give the action <code>pop</code> and <code>need.resource</code>. That also makes its resource a valid <code>perks.growth</code> for tribes.</p>
+<h2 id="city-rewards-tasks-and-map-presets">City rewards, tasks and map presets<a class="headerlink" href="#city-rewards-tasks-and-map-presets" title="Permanent link">#</a></h2>
+<h3 id="rewards">Rewards<a class="headerlink" href="#rewards" title="Permanent link">#</a></h3>
+<p><code>content.rewards</code> is an array, so a mod that sets it replaces every reward. Copy the core list from the exported template and edit it. Each entry is a level and its options:</p>
+<pre><code class="language-json">{ &quot;level&quot;: 3, &quot;options&quot;: [
+  { &quot;id&quot;: &quot;walls&quot;, &quot;name&quot;: &quot;City walls&quot;, &quot;desc&quot;: &quot;Garrisoned units defend four times as well here&quot;, &quot;effect&quot;: { &quot;walls&quot;: true } },
+  { &quot;id&quot;: &quot;treasury&quot;, &quot;name&quot;: &quot;Treasury&quot;, &quot;desc&quot;: &quot;+5 stars now&quot;, &quot;effect&quot;: { &quot;stars&quot;: 5 } } ] }
+</code></pre>
+<p>The entry with <code>repeat: true</code> and the highest level at or below the city's level is used for every level past the list. A player who ends the turn without choosing gets the first option.</p>
+<table>
+<thead>
+<tr>
+<th>Effect key</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>income</code></td>
+<td>+N stars per turn for this city.</td>
+</tr>
+<tr>
+<td><code>stars</code></td>
+<td>+N stars now.</td>
+</tr>
+<tr>
+<td><code>pop</code></td>
+<td>+N population now (can chain into another level-up).</td>
+</tr>
+<tr>
+<td><code>walls</code></td>
+<td>The city gets walls (<code>wallBonus</code>).</td>
+</tr>
+<tr>
+<td><code>border</code></td>
+<td>Borders grow to 2 tiles and the area is revealed.</td>
+</tr>
+<tr>
+<td><code>park</code></td>
+<td>+N parks, each worth <code>score.park</code>.</td>
+</tr>
+<tr>
+<td><code>unit</code></td>
+<td>A unit of this id appears in or next to the city.</td>
+</tr>
+<tr>
+<td><code>survey</code></td>
+<td>Reveals a 15-step random walk from the city. <code>explorer</code> is accepted as an older name.</td>
+</tr>
+</tbody>
+</table>
+<p>Option ids are free to choose. The core ids are <code>guildhall</code>, <code>survey</code>, <code>walls</code>, <code>treasury</code>, <code>census</code>, <code>frontier</code>, <code>gardens</code> and <code>colossus</code>.</p>
+<h3 id="tasks">Tasks<a class="headerlink" href="#tasks" title="Permanent link">#</a></h3>
+<p><code>content.tasks</code> maps an id to <code>{ "name", "desc", "check", "n" }</code>. Each completed task lets the player raise one monument. <code>check</code> must be one of these:</p>
+<table>
+<thead>
+<tr>
+<th><code>check</code></th>
+<th>Completed when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>explored</code></td>
+<td>Every tile is explored.</td>
+</tr>
+<tr>
+<td><code>allTechs</code></td>
+<td>Every tech is known.</td>
+</tr>
+<tr>
+<td><code>stars</code></td>
+<td>The player holds at least <code>n</code> stars.</td>
+</tr>
+<tr>
+<td><code>cityLevel</code></td>
+<td>A city reaches level <code>n</code>.</td>
+</tr>
+<tr>
+<td><code>connected</code></td>
+<td>At least <code>n</code> cities are connected to the capital.</td>
+</tr>
+<tr>
+<td><code>peace</code></td>
+<td><code>n</code> turns pass without attacking.</td>
+</tr>
+<tr>
+<td><code>kills</code></td>
+<td>The player has <code>n</code> kills.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="map-presets">Map presets<a class="headerlink" href="#map-presets" title="Permanent link">#</a></h3>
+<p><code>content.maps</code> maps an id to <code>{ "name", "water", "centred"? }</code>. <code>water</code> is the share of the map under water, from 0 to 0.92. <code>centred: true</code> pushes land toward the middle, as in Supercontinent. New presets appear in the Map list automatically.</p>
+<h2 id="hand-made-maps">Hand-made maps<a class="headerlink" href="#hand-made-maps" title="Permanent link">#</a></h2>
+<p>The in-game <strong>Map editor</strong> saves maps in a JSON format that games, multiplayer hosts and mods all read. A mod ships maps in <code>content.layouts</code>, keyed by id; each appears in the New game map list as "Name (mod)".</p>
+<h3 id="map-fields">Map fields<a class="headerlink" href="#map-fields" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Required</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>format</code></td>
+<td>Yes in files</td>
+<td>Always <code>"tessarch-map"</code>. Optional inside <code>content.layouts</code>.</td>
+</tr>
+<tr>
+<td><code>size</code></td>
+<td>Yes</td>
+<td>Width and height in tiles, 6 to 40. The editor offers 11 to 30.</td>
+</tr>
+<tr>
+<td><code>tiles</code></td>
+<td>Yes</td>
+<td>Exactly <code>size × size</code> tiles, row by row: the tile at column x, row y is at index <code>y × size + x</code>.</td>
+</tr>
+<tr>
+<td><code>starts</code></td>
+<td>Yes</td>
+<td>Start positions as <code>[x, y]</code> pairs, 2 to 16. Player 1 takes the first, player 2 the second, and so on.</td>
+</tr>
+<tr>
+<td><code>name</code>, <code>desc</code>, <code>author</code></td>
+<td>No</td>
+<td>Shown in map lists.</td>
+</tr>
+<tr>
+<td><code>help</code></td>
+<td>No</td>
+<td>Default <code>true</code>: each start gets food nearby and its tribe's growth guarantee. <code>false</code> keeps only what is painted.</td>
+</tr>
+<tr>
+<td><code>climate</code></td>
+<td>No</td>
+<td>Tribe id the editor uses for tiles with no <code>k</code>. Games ignore it.</td>
+</tr>
+</tbody>
+</table>
+<p>Each tile is <code>{ "t": "field", "r": "fruit", "village": true, "ruin": true, "k": "ixara" }</code> with only <code>t</code> required:</p>
+<table>
+<thead>
+<tr>
+<th>Tile key</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>t</code></td>
+<td>Terrain id. An unknown id becomes the first land terrain.</td>
+</tr>
+<tr>
+<td><code>r</code></td>
+<td>Resource id. Dropped if it does not belong on terrain <code>t</code>.</td>
+</tr>
+<tr>
+<td><code>village</code>, <code>ruin</code></td>
+<td><code>true</code> places one. Ignored on water.</td>
+</tr>
+<tr>
+<td><code>k</code></td>
+<td>Tribe id whose climate colours and trees this tile wears. Without it the tile takes the climate of the nearest start. A tribe that is not installed is ignored.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="how-a-game-uses-a-map">How a game uses a map<a class="headerlink" href="#how-a-game-uses-a-map" title="Permanent link">#</a></h3>
+<ul>
+<li>A game holds at most as many tribes as the map has starts. Spare starts become free villages.</li>
+<li>A start on water is turned into field, and anything on its tile is cleared.</li>
+<li>No random ruins or villages are added. With <code>help</code> on, starts get the same fair-start resources as generated maps.</li>
+<li>Saves keep the whole map, so a saved game never needs the map file again.</li>
+</ul>
+<h3 id="rules-of-thumb-for-good-maps">Rules of thumb for good maps<a class="headerlink" href="#rules-of-thumb-for-good-maps" title="Permanent link">#</a></h3>
+<ul>
+<li>Keep starts at least 4 tiles apart, so first borders do not overlap. The editor's <strong>Check map</strong> warns below 4 and refuses below 2.</li>
+<li>Shallow water belongs next to land and ocean away from it. The editor's automatic coastline keeps this rule; hand-written maps should too, because ports, fish and rafts need shallows.</li>
+<li>Use mirror or rotate symmetry for multiplayer maps, so every start sees the same land.</li>
+</ul>
+<p>A minimal valid map, a 6 × 6 island for two tribes:</p>
+<pre><code class="language-json">{ &quot;format&quot;: &quot;tessarch-map&quot;, &quot;name&quot;: &quot;Tiny Isle&quot;, &quot;size&quot;: 6, &quot;starts&quot;: [[1, 1], [4, 4]],
+  &quot;tiles&quot;: [
+    {&quot;t&quot;:&quot;shallow&quot;},{&quot;t&quot;:&quot;shallow&quot;},{&quot;t&quot;:&quot;shallow&quot;},{&quot;t&quot;:&quot;shallow&quot;},{&quot;t&quot;:&quot;shallow&quot;},{&quot;t&quot;:&quot;ocean&quot;},
+    {&quot;t&quot;:&quot;shallow&quot;},{&quot;t&quot;:&quot;field&quot;},{&quot;t&quot;:&quot;field&quot;,&quot;r&quot;:&quot;fruit&quot;},{&quot;t&quot;:&quot;forest&quot;},{&quot;t&quot;:&quot;shallow&quot;},{&quot;t&quot;:&quot;shallow&quot;},
+    {&quot;t&quot;:&quot;shallow&quot;},{&quot;t&quot;:&quot;field&quot;},{&quot;t&quot;:&quot;field&quot;,&quot;village&quot;:true},{&quot;t&quot;:&quot;field&quot;},{&quot;t&quot;:&quot;field&quot;},{&quot;t&quot;:&quot;shallow&quot;},
+    {&quot;t&quot;:&quot;shallow&quot;},{&quot;t&quot;:&quot;forest&quot;,&quot;r&quot;:&quot;game&quot;},{&quot;t&quot;:&quot;field&quot;},{&quot;t&quot;:&quot;field&quot;},{&quot;t&quot;:&quot;field&quot;},{&quot;t&quot;:&quot;shallow&quot;},
+    {&quot;t&quot;:&quot;shallow&quot;},{&quot;t&quot;:&quot;shallow&quot;},{&quot;t&quot;:&quot;field&quot;},{&quot;t&quot;:&quot;field&quot;,&quot;r&quot;:&quot;fruit&quot;},{&quot;t&quot;:&quot;field&quot;},{&quot;t&quot;:&quot;shallow&quot;},
+    {&quot;t&quot;:&quot;ocean&quot;},{&quot;t&quot;:&quot;shallow&quot;},{&quot;t&quot;:&quot;shallow&quot;},{&quot;t&quot;:&quot;shallow&quot;},{&quot;t&quot;:&quot;shallow&quot;},{&quot;t&quot;:&quot;shallow&quot;}
+  ] }
+</code></pre>
+<h2 id="art">Art<a class="headerlink" href="#art" title="Permanent link">#</a></h2>
+<p>A mod gets art three ways, from least to most work: pick built-in styles, add flat polygons, or supply images. All three can be mixed in one mod.</p>
+<h3 id="built-in-styles">Built-in styles<a class="headerlink" href="#built-in-styles" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>Key</th>
+<th>Options</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tribe <code>art</code></td>
+<td><code>hat</code></td>
+<td><code>sunhat</code>, <code>horned</code>, <code>shell</code>, <code>hood</code>, <code>turban</code>, <code>helm</code>, <code>diadem</code>, <code>furcap</code>, <code>feathers</code></td>
+</tr>
+<tr>
+<td>Tribe <code>art</code></td>
+<td><code>tree</code></td>
+<td><code>round</code>, <code>pine</code>, <code>palm</code>, <code>birch</code>, <code>cactus</code>, <code>dead</code>, <code>blossom</code>, <code>frost</code>, <code>jungle</code></td>
+</tr>
+<tr>
+<td>Tribe <code>art</code></td>
+<td><code>house</code></td>
+<td><code>hut</code>, <code>stone</code>, <code>stilts</code>, <code>log</code>, <code>tent</code>, <code>tower</code>, <code>dome</code>, <code>igloo</code>, <code>treehut</code></td>
+</tr>
+<tr>
+<td>Tribe <code>art</code></td>
+<td><code>figure</code>, <code>hair</code></td>
+<td><code>"feminine"</code> draws women with long hair and wrapped skirts; <code>hair</code> is a hex colour. Leave <code>figure</code> out for the default figure.</td>
+</tr>
+<tr>
+<td>Unit <code>art</code></td>
+<td><code>weapon</code></td>
+<td><code>club</code>, <code>spear</code>, <code>lance</code>, <code>bow</code>, <code>sword</code>, <code>dagger</code>, <code>staff</code>, <code>shield</code></td>
+</tr>
+<tr>
+<td>Unit <code>art</code></td>
+<td><code>mount</code></td>
+<td><code>horse</code>, <code>warhorse</code> (the rider is drawn on top)</td>
+</tr>
+<tr>
+<td>Unit <code>art</code></td>
+<td><code>model</code></td>
+<td><code>catapult</code>, <code>raft</code>, <code>longship</code>, <code>warship</code> (replaces the figure)</td>
+</tr>
+<tr>
+<td>Unit <code>art</code></td>
+<td><code>scale</code>, <code>hooded</code></td>
+<td>Size multiplier (the giant uses 1.55); <code>true</code> draws a dark hood.</td>
+</tr>
+</tbody>
+</table>
+<p>Figures take the tribe's <code>color</code>, <code>color2</code> and <code>skin</code>, so one unit definition looks right for every tribe.</p>
+<h3 id="polygons">Polygons<a class="headerlink" href="#polygons" title="Permanent link">#</a></h3>
+<p><code>art.polys</code> on a unit, and <code>art.headPolys</code> on a tribe (used in place of <code>hat</code>), draw extra flat shapes:</p>
+<pre><code class="language-json">&quot;polys&quot;: [ { &quot;c&quot;: &quot;primary&quot;, &quot;p&quot;: [8, -38, 13, -38, 10.5, -48] } ]
+</code></pre>
+<p><code>p</code> is a flat list of x, y pairs, at least 3 points. <code>c</code> is <code>primary</code>, <code>secondary</code>, <code>skin</code> or a hex colour. Coordinates are in figure space: the feet sit at (0, 0), y grows downward, the head spans about x −5 to 5 and y −33 to −25, a hat reaches about y −45, and the right hand holds a weapon near x 10.</p>
+<h3 id="images">Images<a class="headerlink" href="#images" title="Permanent link">#</a></h3>
+<p>Images go in <code>textures</code> (in a mod or a texture pack) under a texture key. The most specific key wins.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Replaces</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>terrain.&lt;id&gt;.&lt;tribe&gt;</code>, then <code>terrain.&lt;id&gt;</code></td>
+<td>A terrain. For forest and mountain, the trees or peaks standing on the tile.</td>
+</tr>
+<tr>
+<td><code>resource.&lt;id&gt;</code></td>
+<td>A resource.</td>
+</tr>
+<tr>
+<td><code>building.&lt;id&gt;.&lt;tribe&gt;</code>, then <code>building.&lt;id&gt;</code></td>
+<td>A building.</td>
+</tr>
+<tr>
+<td><code>unit.&lt;id&gt;.&lt;tribe&gt;</code>, then <code>unit.&lt;id&gt;</code></td>
+<td>A unit.</td>
+</tr>
+<tr>
+<td><code>city.&lt;level&gt;.&lt;tribe&gt;</code>, <code>city.&lt;tribe&gt;</code>, <code>city.&lt;level&gt;</code>, <code>city</code></td>
+<td>A city, levels 1–8.</td>
+</tr>
+<tr>
+<td><code>village.&lt;tribe&gt;</code>, <code>village</code>, <code>ruin</code>, <code>cloud</code></td>
+<td>Villages, ruins, fog.</td>
+</tr>
+<tr>
+<td><code>portrait.&lt;tribe&gt;</code></td>
+<td>The tribe picture in menus.</td>
+</tr>
+</tbody>
+</table>
+<p>The <strong>Texture packs</strong> screen exports a template listing every key for the installed content.</p>
+<p>A value is either an image data URL or <code>{ "src", "w", "ax", "ay" }</code>. Map units: a tile is 96 wide and 56 tall, and its centre is (0, 0).</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>w</code></td>
+<td>96 (units: 56)</td>
+<td>Drawn width. Height follows the image's aspect ratio.</td>
+</tr>
+<tr>
+<td><code>ax</code></td>
+<td>0.5</td>
+<td>Horizontal anchor: 0 puts the image's left edge on the tile centre, 1 its right edge.</td>
+</tr>
+<tr>
+<td><code>ay</code></td>
+<td>28 (units: 4)</td>
+<td>Where the image's bottom edge sits, measured down from the tile centre. 28 is the tile's lower corner.</td>
+</tr>
+</tbody>
+</table>
+<p>Draw images with a transparent background, viewed from above at the same angle as the map: a 2:1 diamond ground. Bake shading in from the upper left.</p>
+<h3 id="palette">Palette<a class="headerlink" href="#palette" title="Permanent link">#</a></h3>
+<p>A texture pack's <code>palette</code> recolours shared things with hex colours: <code>shallow</code>, <code>ocean</code>, <code>cloud</code>, <code>cloudShade</code>, <code>bg</code> (behind the map), <code>road</code>, <code>neutral</code> and <code>neutralDark</code> (villages).</p>
+<h2 id="validation-and-testing">Validation and testing<a class="headerlink" href="#validation-and-testing" title="Permanent link">#</a></h2>
+<p>The game validates a mod when it is installed, after merging it over the core rules and any installed mods it requires. An error blocks installing; a warning installs and lists the concern.</p>
+<h3 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Message</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"format" must be "tessarch-mod".</code></td>
+<td>Set <code>format</code>.</td>
+</tr>
+<tr>
+<td><code>"id" must be lowercase letters, digits, - or _…</code></td>
+<td>Use an id like <code>ember-isles</code>.</td>
+</tr>
+<tr>
+<td><code>"base" is reserved for the core rules.</code></td>
+<td>Pick another id.</td>
+</tr>
+<tr>
+<td><code>"name" is missing.</code></td>
+<td>Add <code>name</code>.</td>
+</tr>
+<tr>
+<td><code>Tribe "x" needs a hex "color".</code></td>
+<td>Use <code>#rgb</code> or <code>#rrggbb</code>, not a colour word.</td>
+</tr>
+<tr>
+<td><code>Tribe "x" starts with unknown tech / unit "y".</code></td>
+<td>Use an existing id, or add it in the same mod.</td>
+</tr>
+<tr>
+<td><code>Unit "x" needs a number for "hp"</code> (and <code>atk</code>, <code>def</code>, <code>mv</code>, <code>rng</code>, <code>cost</code>)</td>
+<td>A new unit must set all six as numbers.</td>
+</tr>
+<tr>
+<td><code>Unit "x" needs unknown tech "y".</code></td>
+<td>Fix the tech id or add the tech.</td>
+</tr>
+<tr>
+<td><code>Tech "x" needs a numeric "tier".</code> / <code>requires unknown tech</code></td>
+<td>Set <code>tier</code>; point <code>requires</code> at an existing tech.</td>
+</tr>
+<tr>
+<td><code>Action "x" needs unknown tech / builds unknown building</code></td>
+<td>Add the building in <code>content.buildings</code>.</td>
+</tr>
+<tr>
+<td><code>"remove.x" must be a list of ids.</code></td>
+<td>Use an array.</td>
+</tr>
+<tr>
+<td><code>The core terrain "x" cannot be removed.</code></td>
+<td>Change its fields instead.</td>
+</tr>
+<tr>
+<td><code>The "warrior" unit cannot be removed…</code> / <code>At least one tribe must remain.</code></td>
+<td>Keep them.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="warnings">Warnings<a class="headerlink" href="#warnings" title="Permanent link">#</a></h3>
+<ul>
+<li><code>Requires "x", which is not installed.</code></li>
+<li><code>Tribe "x" has no climate.ground colour, so a default is used.</code> and <code>…has no city names.</code></li>
+<li><code>Tribe "x" grows from "y", which no action harvests for population, so a default is used.</code></li>
+<li><code>Unit "x" has skill "y", which has no built-in behaviour.</code> (Only for skills missing from <code>content.skills</code>.)</li>
+</ul>
+<h3 id="not-checked-so-check-by-hand">Not checked, so check by hand<a class="headerlink" href="#not-checked-so-check-by-hand" title="Permanent link">#</a></h3>
+<ul>
+<li>Ids inside <code>upgrades[].to</code>, reward <code>effect.unit</code>, terrain <code>needTech</code> / <code>defTech</code>, resource <code>terrain</code>, <code>need.resource</code>, <code>need.adjacent</code> and <code>need.terrain</code>.</li>
+<li>The shape of <code>rewards</code>, <code>tasks</code> and <code>maps</code> entries.</li>
+<li>Whether references survive another mod's <code>remove</code>.</li>
+<li>Balance.</li>
+</ul>
+<h3 id="testing-checklist">Testing checklist<a class="headerlink" href="#testing-checklist" title="Permanent link">#</a></h3>
+<ol>
+<li>Install the mod. Read every warning.</li>
+<li>Start a game with each new tribe on two map types. Check the capital shows its growth resource and the seat text reads as expected.</li>
+<li>Open <strong>Technology</strong>: new techs sit under the right parent and their cards list what they unlock.</li>
+<li>Train every new unit, move it, attack with it and get attacked. Watch the damage forecast.</li>
+<li>Try every new action on a valid tile and an invalid one. The invalid one should show greyed out with a reason.</li>
+<li>Play 10 turns against computer players on Fast speed. Computer players use new units and techs without any extra setup.</li>
+<li>Save, reload, and open the save on a device without the mod installed.</li>
+<li>For multiplayer mods, host with the mod and join from a device without it.</li>
+</ol>
+<h2 id="worked-examples">Worked examples<a class="headerlink" href="#worked-examples" title="Permanent link">#</a></h2>
+<p>Each example below passes the validator and plays up to 40 computer turns on two seeds with no engine errors. Copy one as a starting point.</p>
+<h3 id="1-a-new-tribe">1. A new tribe<a class="headerlink" href="#1-a-new-tribe" title="Permanent link">#</a></h3>
+<p>A coastal tribe whose start tech (Riding) harvests nothing, so it names <code>fish</code> as its growth resource. It uses the women's figures.</p>
+<pre><code class="language-json">{
+  &quot;format&quot;: &quot;tessarch-mod&quot;,
+  &quot;id&quot;: &quot;saltwardens&quot;,
+  &quot;name&quot;: &quot;Saltwardens tribe&quot;,
+  &quot;version&quot;: &quot;1.0.0&quot;,
+  &quot;author&quot;: &quot;You&quot;,
+  &quot;description&quot;: &quot;A coastal tribe of salt farmers who start with roads.&quot;,
+  &quot;content&quot;: {
+    &quot;tribes&quot;: {
+      &quot;saltwardens&quot;: {
+        &quot;name&quot;: &quot;Saltwardens&quot;,
+        &quot;color&quot;: &quot;#c9a227&quot;,
+        &quot;color2&quot;: &quot;#4a3a0c&quot;,
+        &quot;skin&quot;: &quot;#d9b38c&quot;,
+        &quot;desc&quot;: &quot;Salt farmers of the white flats. They start with roads and a rider.&quot;,
+        &quot;startTech&quot;: &quot;riding&quot;,
+        &quot;startUnit&quot;: &quot;rider&quot;,
+        &quot;perks&quot;: { &quot;growth&quot;: &quot;fish&quot;, &quot;startStars&quot;: 1 },
+        &quot;climate&quot;: {
+          &quot;ground&quot;: &quot;#e3dcc2&quot;, &quot;forest&quot;: &quot;#7f9a6a&quot;, &quot;trunk&quot;: &quot;#6b5a3a&quot;,
+          &quot;mountain&quot;: &quot;#a8a08a&quot;, &quot;snow&quot;: &quot;#ffffff&quot;,
+          &quot;mods&quot;: { &quot;forest&quot;: 0.6, &quot;fish&quot;: 1.5, &quot;crop&quot;: 0.7 }
+        },
+        &quot;art&quot;: { &quot;hat&quot;: &quot;turban&quot;, &quot;tree&quot;: &quot;palm&quot;, &quot;house&quot;: &quot;stilts&quot;, &quot;figure&quot;: &quot;feminine&quot;, &quot;hair&quot;: &quot;#6b3a1c&quot; },
+        &quot;cities&quot;: [&quot;Saltmere Flats&quot;, &quot;Brinehold&quot;, &quot;Crystal Bay&quot;, &quot;Pan Hollow&quot;, &quot;Whitecap&quot;]
+      }
+    }
+  }
+}
+</code></pre>
+<h3 id="2-a-balance-patch">2. A balance patch<a class="headerlink" href="#2-a-balance-patch" title="Permanent link">#</a></h3>
+<p>Changes numbers without adding content, and removes a unit together with the tech that trains it, so no reference breaks. <code>skills</code> is an array, so it replaces the catapult's whole list.</p>
+<pre><code class="language-json">{
+  &quot;format&quot;: &quot;tessarch-mod&quot;,
+  &quot;id&quot;: &quot;slow-war&quot;,
+  &quot;name&quot;: &quot;Slower war&quot;,
+  &quot;version&quot;: &quot;1.0.0&quot;,
+  &quot;description&quot;: &quot;Cheaper technology, tougher defenders, no shades.&quot;,
+  &quot;content&quot;: {
+    &quot;rules&quot;: { &quot;techBase&quot;: 3, &quot;wallBonus&quot;: 5, &quot;renownTurns&quot;: 40 },
+    &quot;units&quot;: {
+      &quot;defender&quot;: { &quot;hp&quot;: 18 },
+      &quot;knight&quot;: { &quot;cost&quot;: 10 },
+      &quot;catapult&quot;: { &quot;skills&quot;: [&quot;unwieldy&quot;] }
+    }
+  },
+  &quot;remove&quot;: { &quot;units&quot;: [&quot;shade&quot;], &quot;techs&quot;: [&quot;subterfuge&quot;] }
+}
+</code></pre>
+<h3 id="3-a-new-tech-and-unit">3. A new tech and unit<a class="headerlink" href="#3-a-new-tech-and-unit" title="Permanent link">#</a></h3>
+<p>A tier-3 tech under Shieldwall and the unit it unlocks. The extra polygon draws a tabard over the chest in the tribe's dark colour.</p>
+<pre><code class="language-json">{
+  &quot;format&quot;: &quot;tessarch-mod&quot;,
+  &quot;id&quot;: &quot;pikes&quot;,
+  &quot;name&quot;: &quot;Pikemen&quot;,
+  &quot;version&quot;: &quot;1.0.0&quot;,
+  &quot;content&quot;: {
+    &quot;techs&quot;: {
+      &quot;pikecraft&quot;: { &quot;name&quot;: &quot;Pikecraft&quot;, &quot;tier&quot;: 3, &quot;requires&quot;: &quot;shieldwall&quot;, &quot;desc&quot;: &quot;Train pikemen, who hold the line.&quot; }
+    },
+    &quot;units&quot;: {
+      &quot;pikeman&quot;: {
+        &quot;name&quot;: &quot;Pikeman&quot;, &quot;tech&quot;: &quot;pikecraft&quot;,
+        &quot;hp&quot;: 15, &quot;atk&quot;: 2.5, &quot;def&quot;: 3, &quot;mv&quot;: 1, &quot;rng&quot;: 1, &quot;cost&quot;: 6,
+        &quot;skills&quot;: [&quot;garrison&quot;],
+        &quot;art&quot;: { &quot;weapon&quot;: &quot;spear&quot;, &quot;polys&quot;: [ { &quot;c&quot;: &quot;secondary&quot;, &quot;p&quot;: [-7, -24, 7, -24, 6, -14, -6, -14] } ] }
+      }
+    }
+  }
+}
+</code></pre>
+<h3 id="4-terrain-resource-harvest-and-building">4. Terrain, resource, harvest and building<a class="headerlink" href="#4-terrain-resource-harvest-and-building" title="Permanent link">#</a></h3>
+<p>A marsh terrain carved out of fields, reeds that grow cities, and a weaver that multiplies reed beds next to it. A building and an action can share an id because they live in different sections.</p>
+<pre><code class="language-json">{
+  &quot;format&quot;: &quot;tessarch-mod&quot;,
+  &quot;id&quot;: &quot;marshlands&quot;,
+  &quot;name&quot;: &quot;Marshlands&quot;,
+  &quot;version&quot;: &quot;1.0.0&quot;,
+  &quot;content&quot;: {
+    &quot;terrains&quot;: {
+      &quot;marsh&quot;: { &quot;name&quot;: &quot;Marsh&quot;, &quot;land&quot;: true, &quot;stop&quot;: true, &quot;color&quot;: &quot;#7d8f5a&quot;, &quot;gen&quot;: { &quot;on&quot;: &quot;field&quot;, &quot;chance&quot;: 0.1 } }
+    },
+    &quot;resources&quot;: {
+      &quot;reeds&quot;: { &quot;name&quot;: &quot;Reeds&quot;, &quot;terrain&quot;: &quot;marsh&quot;, &quot;gen&quot;: 0.5, &quot;wild&quot;: 0.15, &quot;color&quot;: &quot;#c9b26a&quot; }
+    },
+    &quot;buildings&quot;: {
+      &quot;weaver&quot;: { &quot;name&quot;: &quot;Weaver&quot;, &quot;popAdj&quot;: &quot;reedbed&quot;, &quot;uniquePerCity&quot;: true },
+      &quot;reedbed&quot;: { &quot;name&quot;: &quot;Reed bed&quot; }
+    },
+    &quot;actions&quot;: {
+      &quot;cutreeds&quot;: { &quot;name&quot;: &quot;Cut reeds&quot;, &quot;tech&quot;: &quot;cultivation&quot;, &quot;cost&quot;: 2, &quot;need&quot;: { &quot;resource&quot;: &quot;reeds&quot; }, &quot;pop&quot;: 1, &quot;resource&quot;: null },
+      &quot;reedbed&quot;: { &quot;name&quot;: &quot;Plant reed bed&quot;, &quot;tech&quot;: &quot;farming&quot;, &quot;cost&quot;: 4, &quot;need&quot;: { &quot;terrain&quot;: [&quot;marsh&quot;], &quot;empty&quot;: true }, &quot;pop&quot;: 1, &quot;building&quot;: &quot;reedbed&quot; },
+      &quot;weaver&quot;: { &quot;name&quot;: &quot;Build weaver&quot;, &quot;tech&quot;: &quot;construction&quot;, &quot;cost&quot;: 5, &quot;need&quot;: { &quot;terrain&quot;: [&quot;field&quot;], &quot;empty&quot;: true, &quot;adjacent&quot;: &quot;reedbed&quot; }, &quot;building&quot;: &quot;weaver&quot; }
+    }
+  }
+}
+</code></pre>
+<h3 id="5-a-total-conversion">5. A total conversion<a class="headerlink" href="#5-a-total-conversion" title="Permanent link">#</a></h3>
+<p>Removes every core tribe, adds two, shortens Renown games and adds a dry map preset. Saves made with other mods still open, because each save carries its own rules.</p>
+<pre><code class="language-json">{
+  &quot;format&quot;: &quot;tessarch-mod&quot;,
+  &quot;id&quot;: &quot;two-crowns&quot;,
+  &quot;name&quot;: &quot;Two Crowns&quot;,
+  &quot;version&quot;: &quot;1.0.0&quot;,
+  &quot;description&quot;: &quot;Only two rival kingdoms, on short, hot maps.&quot;,
+  &quot;requires&quot;: [],
+  &quot;content&quot;: {
+    &quot;rules&quot;: { &quot;startStars&quot;: 8, &quot;renownTurns&quot;: 20 },
+    &quot;tribes&quot;: {
+      &quot;goldcrown&quot;: {
+        &quot;name&quot;: &quot;Gold Crown&quot;, &quot;color&quot;: &quot;#e0b020&quot;, &quot;startTech&quot;: &quot;cultivation&quot;,
+        &quot;climate&quot;: { &quot;ground&quot;: &quot;#b9c25a&quot;, &quot;forest&quot;: &quot;#6f9a35&quot;, &quot;trunk&quot;: &quot;#70502a&quot;, &quot;mountain&quot;: &quot;#a39b78&quot;, &quot;snow&quot;: &quot;#efe8c8&quot; },
+        &quot;art&quot;: { &quot;hat&quot;: &quot;diadem&quot;, &quot;tree&quot;: &quot;round&quot;, &quot;house&quot;: &quot;hut&quot; },
+        &quot;cities&quot;: [&quot;Aurum&quot;, &quot;Gilt&quot;, &quot;Sovereign&quot;]
+      },
+      &quot;ironcrown&quot;: {
+        &quot;name&quot;: &quot;Iron Crown&quot;, &quot;color&quot;: &quot;#5a6b7a&quot;, &quot;startTech&quot;: &quot;climbing&quot;, &quot;perks&quot;: { &quot;growth&quot;: &quot;game&quot; },
+        &quot;climate&quot;: { &quot;ground&quot;: &quot;#8fa382&quot;, &quot;forest&quot;: &quot;#4a7a62&quot;, &quot;trunk&quot;: &quot;#4b3b30&quot;, &quot;mountain&quot;: &quot;#6f7b8a&quot;, &quot;snow&quot;: &quot;#f2f6fa&quot; },
+        &quot;art&quot;: { &quot;hat&quot;: &quot;helm&quot;, &quot;tree&quot;: &quot;pine&quot;, &quot;house&quot;: &quot;stone&quot; },
+        &quot;cities&quot;: [&quot;Ferrum&quot;, &quot;Anvilgate&quot;, &quot;Coldforge&quot;]
+      }
+    },
+    &quot;maps&quot;: { &quot;badlands&quot;: { &quot;name&quot;: &quot;Badlands&quot;, &quot;water&quot;: 0.1 } }
+  },
+  &quot;remove&quot;: { &quot;tribes&quot;: [&quot;solmere&quot;, &quot;karrow&quot;, &quot;naiori&quot;, &quot;brannoch&quot;, &quot;zephari&quot;, &quot;vorn&quot;, &quot;ophira&quot;, &quot;frostmark&quot;, &quot;ixara&quot;] }
+}
+</code></pre>
+<h2 id="changes-from-10">Changes from 1.0<a class="headerlink" href="#changes-from-10" title="Permanent link">#</a></h2>
+<p>Version 1.1 replaced a number of ids and display names with Tessarch's own. Mods, saves and maps made for 1.0 still load: a mod with no <code>"api": 2</code> and any older save are translated when they are read. New mods should use the new ids and set <code>"api": 2</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>1.0 id</th>
+<th>1.1 id</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Skill</td>
+<td><code>dash</code></td>
+<td><code>charge</code></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><code>escape</code></td>
+<td><code>withdraw</code></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><code>persist</code></td>
+<td><code>rampage</code></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><code>fortify</code></td>
+<td><code>garrison</code></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><code>stiff</code></td>
+<td><code>unwieldy</code></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><code>hide</code></td>
+<td><code>stealth</code></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><code>creep</code></td>
+<td><code>pathfinder</code></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><code>sneak</code></td>
+<td><code>slip</code></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><code>scout</code></td>
+<td><code>farsight</code></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><code>heal</code></td>
+<td><code>mend</code></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><code>convert</code></td>
+<td><code>sway</code></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><code>splash</code></td>
+<td><code>blast</code></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><code>carry</code></td>
+<td><code>transport</code></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><code>float</code></td>
+<td><code>seaborne</code></td>
+</tr>
+<tr>
+<td>Tech</td>
+<td><code>philosophy</code></td>
+<td><code>scholarship</code></td>
+</tr>
+<tr>
+<td>Tech</td>
+<td><code>freespirit</code></td>
+<td><code>devotion</code></td>
+</tr>
+<tr>
+<td>Tech</td>
+<td><code>spiritualism</code></td>
+<td><code>druidry</code></td>
+</tr>
+<tr>
+<td>Tech</td>
+<td><code>meditation</code></td>
+<td><code>pilgrimage</code></td>
+</tr>
+<tr>
+<td>Tech</td>
+<td><code>whaling</code></td>
+<td><code>harpooning</code></td>
+</tr>
+<tr>
+<td>Tech</td>
+<td><code>aquatics</code></td>
+<td><code>tidecraft</code></td>
+</tr>
+<tr>
+<td>Tech</td>
+<td><code>chivalry</code></td>
+<td><code>heraldry</code></td>
+</tr>
+<tr>
+<td>Tech</td>
+<td><code>mathematics</code></td>
+<td><code>engineering</code></td>
+</tr>
+<tr>
+<td>Tech</td>
+<td><code>diplomacy</code></td>
+<td><code>subterfuge</code></td>
+</tr>
+<tr>
+<td>Tech</td>
+<td><code>strategy</code></td>
+<td><code>shieldwall</code></td>
+</tr>
+<tr>
+<td>Mode</td>
+<td><code>domination</code></td>
+<td><code>conquest</code></td>
+</tr>
+<tr>
+<td>Mode</td>
+<td><code>perfection</code></td>
+<td><code>renown</code></td>
+</tr>
+<tr>
+<td>Map preset</td>
+<td><code>drylands</code></td>
+<td><code>heartland</code></td>
+</tr>
+<tr>
+<td>Map preset</td>
+<td><code>lakes</code></td>
+<td><code>lakeland</code></td>
+</tr>
+<tr>
+<td>Map preset</td>
+<td><code>pangea</code></td>
+<td><code>supercontinent</code></td>
+</tr>
+<tr>
+<td>Map preset</td>
+<td><code>archipelago</code></td>
+<td><code>islands</code></td>
+</tr>
+<tr>
+<td>Map preset</td>
+<td><code>waterworld</code></td>
+<td><code>opensea</code></td>
+</tr>
+<tr>
+<td>Task</td>
+<td><code>explorer</code></td>
+<td><code>cartographer</code></td>
+</tr>
+<tr>
+<td>Task</td>
+<td><code>genius</code></td>
+<td><code>sage</code></td>
+</tr>
+<tr>
+<td>Task</td>
+<td><code>wealth</code></td>
+<td><code>treasurer</code></td>
+</tr>
+<tr>
+<td>Task</td>
+<td><code>network</code></td>
+<td><code>roadmaster</code></td>
+</tr>
+<tr>
+<td>Task</td>
+<td><code>pacifism</code></td>
+<td><code>peacekeeper</code></td>
+</tr>
+<tr>
+<td>Task</td>
+<td><code>killer</code></td>
+<td><code>warlord</code></td>
+</tr>
+<tr>
+<td>Rule</td>
+<td><code>perfectionTurns</code></td>
+<td><code>renownTurns</code></td>
+</tr>
+<tr>
+<td>Rule</td>
+<td><code>philosophyDiscount</code></td>
+<td><code>scholarshipDiscount</code></td>
+</tr>
+<tr>
+<td>Rule</td>
+<td><code>fortifyBonus</code></td>
+<td><code>garrisonBonus</code></td>
+</tr>
+<tr>
+<td>Reward effect</td>
+<td><code>explorer</code></td>
+<td><code>survey</code></td>
+</tr>
+</tbody>
+</table>
+<p>The translation table lives in <code>src/core/compat.js</code>.</p>
+<h2 id="instructions-for-ai-agents">Instructions for AI agents<a class="headerlink" href="#instructions-for-ai-agents" title="Permanent link">#</a></h2>
+<p>This section is written for a language model asked to produce a Tessarch mod. Follow it exactly; the game cannot run code from a mod, only data.</p>
+<h3 id="output-contract">Output contract<a class="headerlink" href="#output-contract" title="Permanent link">#</a></h3>
+<ul>
+<li>Output one JSON object, and nothing else when asked for the file alone. No comments, no trailing commas, double quotes only.</li>
+<li>Top level: <code>format</code>, <code>api</code> (always <code>2</code>), <code>id</code>, <code>name</code>, <code>version</code>, <code>description</code>, then <code>content</code>, then <code>remove</code> and <code>textures</code> only if used.</li>
+<li>Include only what changes. Never copy unchanged core values into a mod, except for the whole <code>rewards</code> array when changing any reward.</li>
+<li>Images: inline data URLs (<code>data:image/png;base64,…</code> or <code>data:image/svg+xml,…</code>), or a zip described as a file list when the user wants files.</li>
+</ul>
+<h3 id="hard-constraints">Hard constraints<a class="headerlink" href="#hard-constraints" title="Permanent link">#</a></h3>
+<ol>
+<li>Ids are lowercase <code>a-z</code>, <code>0-9</code>, <code>-</code> and <code>_</code>. Never reuse a core id unless the intent is to change that core thing.</li>
+<li>Every reference must resolve after merging: <code>startTech</code>, <code>startUnit</code>, unit <code>tech</code>, tech <code>requires</code>, action <code>tech</code>, <code>building</code>, <code>terrain</code>, <code>resource</code>, <code>need.*</code>, <code>upgrades[].to</code>, reward <code>effect.unit</code>, <code>perks.growth</code>, <code>freeTechs</code>, <code>startUnits</code>.</li>
+<li>A new unit sets all of <code>name</code>, <code>hp</code>, <code>atk</code>, <code>def</code>, <code>mv</code>, <code>rng</code> and <code>cost</code> as numbers, plus <code>skills</code> (an array, possibly empty).</li>
+<li>A new tech sets <code>name</code>, a numeric <code>tier</code>, <code>requires</code> (an existing id or <code>null</code>) and <code>desc</code>.</li>
+<li>A new tribe sets <code>name</code>, a hex <code>color</code>, <code>climate.ground</code>, and <code>cities</code>. If its start tech harvests nothing, set <code>perks.growth</code> to a resource harvested by a tier-1 tech: <code>fruit</code> (cultivation), <code>game</code> (hunting) or <code>fish</code> (fishing).</li>
+<li>Use only the skill ids, art style options, reward effect keys, task checks and <code>need</code> keys listed in this document. Invented ones do nothing.</li>
+<li>Arrays replace. To add one skill, write the unit's whole new <code>skills</code> list.</li>
+<li>Never remove <code>warrior</code>, <code>raft</code>, the five core terrains, or every tribe. When removing anything, also remove or repoint everything that refers to it.</li>
+<li>Colours are hex strings. Numbers are plain numbers, never strings.</li>
+</ol>
+<h3 id="balance-guardrails">Balance guardrails<a class="headerlink" href="#balance-guardrails" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Thing</th>
+<th>Core range</th>
+<th>Treat as a strong signal of imbalance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit attack, defence</td>
+<td>0–5</td>
+<td>Above 5 on a unit costing under 10</td>
+</tr>
+<tr>
+<td>Unit health</td>
+<td>5–40</td>
+<td>Above 20 for a trainable unit under 10 stars</td>
+</tr>
+<tr>
+<td>Unit movement</td>
+<td>1–3</td>
+<td>Above 3</td>
+</tr>
+<tr>
+<td>Unit cost</td>
+<td>2–20</td>
+<td>Under 2</td>
+</tr>
+<tr>
+<td>Tech tier</td>
+<td>1–3</td>
+<td>A tier-1 tech that unlocks a unit stronger than a warrior</td>
+</tr>
+<tr>
+<td>Tribe start bonus</td>
+<td>One of: a tech, a unit, or ±2 stars</td>
+<td>Two or more bonuses stacked</td>
+</tr>
+</tbody>
+</table>
+<p>A rough unit value is (atk + def + mv + hp / 5) / cost. Core trainable units sit between about 0.75 (shade) and 3.5 (warrior). Computer players train new units and research new techs without extra setup; they favour techs that harvest resources they own.</p>
+<h3 id="procedure">Procedure<a class="headerlink" href="#procedure" title="Permanent link">#</a></h3>
+<ol>
+<li>Restate the request as a list of content to add, change and remove.</li>
+<li>Pick ids, then write <code>content</code> section by section: techs, then units, then buildings, then actions, then terrains and resources, then tribes.</li>
+<li>Fill art with built-in styles first. Add <code>polys</code> only for a feature the styles cannot show.</li>
+<li>Run the self-check below, fix, and only then output.</li>
+</ol>
+<h3 id="self-check">Self-check<a class="headerlink" href="#self-check" title="Permanent link">#</a></h3>
+<ul>
+<li>[ ] <code>format</code> is <code>"tessarch-mod"</code> and <code>id</code> matches the pattern.</li>
+<li>[ ] Every id referenced anywhere exists in core or in this mod, and none is removed by this mod.</li>
+<li>[ ] New units have all seven required fields; new techs have <code>tier</code> and <code>requires</code>.</li>
+<li>[ ] Every new tribe has a hex <code>color</code>, <code>climate.ground</code>, <code>cities</code>, and a growth path of at most one tier-1 tech.</li>
+<li>[ ] No array accidentally drops core entries (<code>skills</code>, <code>rewards</code>, <code>cities</code>, <code>need.terrain</code>).</li>
+<li>[ ] The JSON parses.</li>
+</ul>
+    <p class="edit"><a href="https://github.com/lionblaze55/tessarch/edit/main/docs/Modding.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Tessarch is free software under the <a href="https://github.com/lionblaze55/tessarch/blob/main/LICENSE">MIT licence</a>. It is an independent project, not affiliated with any other game or studio.</p>
+    <p><a href="https://github.com/lionblaze55/tessarch">Source</a> · <a href="https://github.com/lionblaze55/tessarch/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mods and texture packs · Tessarch wiki</title>
+<meta name="description" content="A free, open-source turn-based strategy game for Android and the browser: nine tribes, mods, a map editor and games with friends over local Wi-Fi.">
+<meta name="theme-color" content="#0d2a38">
+<meta property="og:title" content="Mods and texture packs · Tessarch wiki">
+<meta property="og:description" content="A free, open-source turn-based strategy game for Android and the browser: nine tribes, mods, a map editor and games with friends over local Wi-Fi.">
+<meta property="og:image" content="https://lionblaze55.github.io/tessarch/assets/shots/card.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Tessarch</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../play/index.html">Play</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/tessarch" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="How-to-play.html">How to play</a>
+<a href="Tribes.html">Tribes</a>
+<a href="Units.html">Units</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Map-editor.html">Map editor</a>
+<a href="Mods-and-texture-packs.html" aria-current="page">Mods and texture packs</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Modding.html">Modding reference</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="mods-and-texture-packs">Mods and texture packs<a class="headerlink" href="#mods-and-texture-packs" title="Permanent link">#</a></h1>
+<p>A <strong>mod</strong> changes the rules: new tribes, units, technologies, buildings, maps, or different numbers for the ones that
+exist. A <strong>texture pack</strong> changes how things look and nothing else. Both are plain files, and neither can run code.</p>
+<h2 id="installing">Installing<a class="headerlink" href="#installing" title="Permanent link">#</a></h2>
+<p>Open <strong>Mods</strong> or <strong>Texture packs</strong> from the title screen.</p>
+<ul>
+<li><strong>Choose file</strong> installs a <code>.json</code> or <code>.zip</code> file.</li>
+<li>You can also paste the text of a mod and tap <strong>Install pasted JSON</strong>.</li>
+<li>Each screen can install a sample to look at: the Emberwild mod, which adds two tribes, and the Nightfall pack.</li>
+</ul>
+<p>Turn a mod on or off with its switch. Mods load from top to bottom and later ones win, so use <strong>Up</strong> to change the
+order when two mods touch the same thing.</p>
+<p>In multiplayer, the host's mods are sent to everyone who joins. Saved games remember which mods they were made with.</p>
+<h2 id="making-a-tribe-in-the-game">Making a tribe in the game<a class="headerlink" href="#making-a-tribe-in-the-game" title="Permanent link">#</a></h2>
+<p><strong>Mods</strong>, then <strong>Create a tribe</strong>. Choose a name, colours, a start technology, a hat, a tree style and a house style,
+and the game writes the mod for you. <strong>Save tribe</strong> installs it, and <strong>Save as file</strong> gives you a file to share.</p>
+<h2 id="writing-a-mod">Writing a mod<a class="headerlink" href="#writing-a-mod" title="Permanent link">#</a></h2>
+<p>The base game is itself written as a mod. <strong>Export the core rules as a mod template</strong> on the Mods screen gives you
+every value in the game in one file, which is the best starting point.</p>
+<p>The <a href="Modding.html">modding reference</a> describes every field, has five worked examples, and ends with a section written
+for AI assistants, so you can hand it to one and ask for a mod.</p>
+<h2 id="making-a-texture-pack">Making a texture pack<a class="headerlink" href="#making-a-texture-pack" title="Permanent link">#</a></h2>
+<p><strong>Export a pack template with every texture key</strong> on the Texture packs screen lists everything that can be replaced.
+A pack is a list of those keys, each with an image, plus an optional colour palette. Images can be PNG or SVG, inside
+a zip or written into the file. The details are under <a href="Modding.html#art">Art</a> in the modding reference.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/tessarch/edit/main/docs/Mods-and-texture-packs.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Tessarch is free software under the <a href="https://github.com/lionblaze55/tessarch/blob/main/LICENSE">MIT licence</a>. It is an independent project, not affiliated with any other game or studio.</p>
+    <p><a href="https://github.com/lionblaze55/tessarch">Source</a> · <a href="https://github.com/lionblaze55/tessarch/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

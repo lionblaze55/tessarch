@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building and testing · Tessarch wiki</title>
+<meta name="description" content="A free, open-source turn-based strategy game for Android and the browser: nine tribes, mods, a map editor and games with friends over local Wi-Fi.">
+<meta name="theme-color" content="#0d2a38">
+<meta property="og:title" content="Building and testing · Tessarch wiki">
+<meta property="og:description" content="A free, open-source turn-based strategy game for Android and the browser: nine tribes, mods, a map editor and games with friends over local Wi-Fi.">
+<meta property="og:image" content="https://lionblaze55.github.io/tessarch/assets/shots/card.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Tessarch</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../play/index.html">Play</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/tessarch" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="How-to-play.html">How to play</a>
+<a href="Tribes.html">Tribes</a>
+<a href="Units.html">Units</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Map-editor.html">Map editor</a>
+<a href="Mods-and-texture-packs.html">Mods and texture packs</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Modding.html">Modding reference</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Building-and-testing.html" aria-current="page">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="building-and-testing">Building and testing<a class="headerlink" href="#building-and-testing" title="Permanent link">#</a></h1>
+<h2 id="the-game">The game<a class="headerlink" href="#the-game" title="Permanent link">#</a></h2>
+<p>You need Node 18 or newer. The build has no dependencies.</p>
+<pre><code>node tools/build.js
+</code></pre>
+<p>writes <code>dist/index.html</code>, the complete game in one file. Open it in a browser.</p>
+<p>Adding <code>?sig=127.0.0.1:9000</code> to the address makes room codes use your own matchmaking server
+(<code>node test/signaling.js</code>) instead of the public one. It also writes <code>dist/web/</code>, the same
+game with a web app manifest, icons and a service worker, which is what the website serves at <code>/play/</code>.</p>
+<h2 id="the-android-app">The Android app<a class="headerlink" href="#the-android-app" title="Permanent link">#</a></h2>
+<p>You need JDK 17 or newer, Node, and the Android SDK with platform 35. Android Studio installs the SDK. Point Gradle at
+it with <code>ANDROID_HOME</code>, or a <code>local.properties</code> file containing <code>sdk.dir=/path/to/sdk</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Builds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>./gradlew assembleDebug</code></td>
+<td><code>app/build/outputs/apk/debug/app-debug.apk</code></td>
+</tr>
+<tr>
+<td><code>./gradlew assembleRelease</code></td>
+<td><code>app/build/outputs/apk/release/app-release.apk</code></td>
+</tr>
+<tr>
+<td><code>./gradlew installDebug</code></td>
+<td>Builds it and installs it on a connected phone</td>
+</tr>
+</tbody>
+</table>
+<p>The game is rebuilt from <code>src/</code> every time. Release builds need the signing key to install over a published version;
+see <a href="Releasing.html#signing">Releasing</a>.</p>
+<h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">#</a></h2>
+<pre><code>npm install
+npx playwright install chromium
+npm test             # rules only, under a minute
+npm run test:all     # rules and the browser suites, about three minutes
+./gradlew testDebugUnitTest
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>What it covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>engine</code></td>
+<td>Runs in Node. Plays whole games with every tribe, checks that the same seed gives the same game, and that mods and saves from older versions still load.</td>
+</tr>
+<tr>
+<td><code>rules</code></td>
+<td>One small check for every rule that was once broken. Add one when you fix a gameplay bug.</td>
+</tr>
+<tr>
+<td><code>fuzz</code></td>
+<td>Plays random legal moves and checks after each one that units, tiles, cities and stars still add up. <code>node test/fuzz.js 500</code> runs more games.</td>
+</tr>
+<tr>
+<td><code>play</code></td>
+<td>Draws every unit and building, then goes through research, a harvest, a level-up reward, training and the victory screen.</td>
+</tr>
+<tr>
+<td><code>tutorial</code></td>
+<td>Plays the whole tutorial by tapping only what the coach points at, on four screen sizes, then the ways to skip it, and the tribe picker.</td>
+</tr>
+<tr>
+<td><code>feel</code></td>
+<td>Every sound's loudness and length, and the animations.</td>
+</tr>
+<tr>
+<td><code>editor</code></td>
+<td>The map editor on a phone-size screen.</td>
+</tr>
+<tr>
+<td><code>multiplayer</code></td>
+<td>The relay, a direct link between two pages, saves, mods and pass-and-play.</td>
+</tr>
+<tr>
+<td><code>room</code></td>
+<td>Play over a channel that drops and reorders messages.</td>
+</tr>
+<tr>
+<td><code>online</code></td>
+<td>Room codes and room links, against <code>test/signaling.js</code>, a stand-in for the PeerJS server.</td>
+</tr>
+<tr>
+<td><code>polish</code></td>
+<td>Tips, settings, the About screen, the update popup, the error message, and layouts for sideways phones and tablets.</td>
+</tr>
+</tbody>
+</table>
+<p><code>node test/run.js &lt;suite&gt;</code> runs one. Screenshots go to <code>dist/test-shots/</code>. The Kotlin tests cover version comparison
+and release notes. GitHub runs everything on every push.</p>
+<h2 id="style">Style<a class="headerlink" href="#style" title="Permanent link">#</a></h2>
+<p><code>npm run lint</code> checks the JavaScript with ESLint. It should print nothing.</p>
+<ul>
+<li>Plain JavaScript with no framework and no runtime dependencies, so the game stays one file.</li>
+<li>Anything that changes a game goes through <code>T.apply</code> and must give the same result on every device. Use <code>T.rand(S)</code>,
+  never <code>Math.random()</code> or the clock.</li>
+<li>Text a player reads is short and plain. Buttons say what they do.</li>
+<li>Names, drawings and sounds are original to this project or under a licence that allows them, and third-party items
+  are listed in <code>THIRD-PARTY-NOTICES.md</code>.</li>
+</ul>
+<h2 id="where-things-go">Where things go<a class="headerlink" href="#where-things-go" title="Permanent link">#</a></h2>
+<ul>
+<li>A new rule, unit, technology or tribe: <code>src/core/rules.js</code>. Most additions are data only.</li>
+<li>Behaviour behind a rule: <code>src/core/engine.js</code>.</li>
+<li>Drawing: <code>src/client/art.js</code> for sprites, <code>src/client/render.js</code> for the map.</li>
+<li>Screens: <code>src/ui/</code>. Shared helpers are in <code>src/ui/kit.js</code>.</li>
+<li>A new source file: add it to <code>tools/manifest.js</code>. That list is the load order.</li>
+<li>Renaming an id that mods or saves use: add the old and new id to <code>src/core/compat.js</code> and to the table in
+  <a href="Modding.html#changes-from-10">Modding</a>, so older files keep working.</li>
+</ul>
+<p>After changing tribes or units, run <code>node tools/wiki-tables.js</code> to rewrite <a href="Tribes.html">Tribes</a> and <a href="Units.html">Units</a>.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/tessarch/edit/main/docs/Building-and-testing.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Tessarch is free software under the <a href="https://github.com/lionblaze55/tessarch/blob/main/LICENSE">MIT licence</a>. It is an independent project, not affiliated with any other game or studio.</p>
+    <p><a href="https://github.com/lionblaze55/tessarch">Source</a> · <a href="https://github.com/lionblaze55/tessarch/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

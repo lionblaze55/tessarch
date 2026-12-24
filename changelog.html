@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changelog · Tessarch</title>
+<meta name="description" content="A free, open-source turn-based strategy game for Android and the browser: nine tribes, mods, a map editor and games with friends over local Wi-Fi.">
+<meta name="theme-color" content="#0d2a38">
+<meta property="og:title" content="Changelog · Tessarch">
+<meta property="og:description" content="A free, open-source turn-based strategy game for Android and the browser: nine tribes, mods, a map editor and games with friends over local Wi-Fi.">
+<meta property="og:image" content="https://lionblaze55.github.io/tessarch/assets/shots/card.webp">
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="30" height="30"><span>Tessarch</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="index.html#features">Features</a>
+      <a href="play/index.html">Play</a>
+      <a href="wiki/index.html">Wiki</a>
+      <a href="changelog.html" aria-current="page">Changelog</a>
+      <a href="download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/tessarch" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+<section class="wrap narrow prose-page"><div class="prose"><h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">#</a></h1>
+<h2 id="131">1.3.1<a class="headerlink" href="#131" title="Permanent link">#</a></h2>
+<p>Fixed
+- Online guests are now asked to choose their city rewards. Before, the first option was taken for them.
+- Losing your last city now says so, and lets you go back to the title or watch the rest. Before, the computers just
+  played on without you.
+- Tapping End turn right after a level-up asks for the reward first, instead of choosing it for you.
+- Computer tribes stuck on an island now build a port and sail. Before, they could sit there for the whole game saving
+  up stars, and a conquest game on a watery map might never end.
+- Taking a rival's capital could cut your own cities off from your capital and cost them growth. A captured capital is
+  now an ordinary city, and if you lose yours, your road links stay down until you win it back.
+- Demolishing a building takes back exactly the growth it gave. A windmill, sawmill or forge could be knocked down and
+  rebuilt for endless growth, and demolishing a customs house cost growth it never gave.
+- A shade that attacks stays visible for a round even if it steps back.
+- Riders and shades can step away after a kill too, as their skill says.
+- A unit won over by a mender can't use a move or attack left over from its old side.
+- The Giant reward is no longer lost when every tile around the city is full.
+- A ship that has already acted can't hunt a whale, and disbanding a ship refunds the unit aboard.
+- A unit you had selected during someone else's turn shows its moves when yours begins.</p>
+<h2 id="130">1.3.0<a class="headerlink" href="#130" title="Permanent link">#</a></h2>
+<ul>
+<li>A tutorial. It's a real game on a small map with a coach that points at what to tap next: moving, growing a city,
+  training, claiming a village, technology and a fight. It takes about five minutes.</li>
+<li>Skipping it is easy. Tap New game and it won't be offered again, or tap Skip tutorial part way and keep playing the
+  map or start a new game. It stays available under How to play.</li>
+<li>Every tribe has a proper description: who they are, how to play them, what they start with, what makes them special
+  and which resources their homeland has. Tapping a tribe in the picker shows all of it before you choose.</li>
+<li>The title screen no longer says "9 tribes, all unlocked".</li>
+</ul>
+<h2 id="120">1.2.0<a class="headerlink" href="#120" title="Permanent link">#</a></h2>
+<ul>
+<li>Room codes over the internet. Hosting gives you a five-letter code and a link; anyone who opens the link lands in
+  your room, in the app or in a browser. The room stays open during the game, so players can join late or come back.</li>
+<li>The Android app updates itself from GitHub releases. It checks when it opens, shows what's new and asks before it
+  downloads. Settings has a Check now button and a switch to turn the check off.</li>
+<li>The Back button closes the open dialog, or opens the game menu.</li>
+<li>A player who reloads gets their tribe back straight away when they rejoin under the same name.</li>
+<li>The About screen links to the website, the source code and Ko-fi.</li>
+<li>The app is now built with Gradle and signed with a new key. If you have a test build from before 1.1.0, uninstall it
+  first. Export any saves you want to keep.</li>
+</ul>
+<h2 id="110">1.1.0<a class="headerlink" href="#110" title="Permanent link">#</a></h2>
+<p>Added
+- Tips during the first three turns of a game. They can be turned off in Settings.
+- Settings screen with sound, ambience, vibration, tips and computer turn speed. The speed is now remembered.
+- About and credits screen.
+- A count of units that can still act, shown on the Next unit button.
+- Layouts for phones held sideways and for tablets.
+- A message and an autosave if the game hits an unexpected error.
+- Fonts are bundled, so the game makes no network requests and looks the same offline.
+- Installable web app files in <code>dist/web</code>.
+- <code>LICENSE</code>, <code>THIRD-PARTY-NOTICES.md</code>, lint and CI.</p>
+<p>Changed
+- Many ids and names were replaced with Tessarch's own. The full list is in <code>docs/Modding.md</code> under "Changes from 1.0". Mods and saves made for 1.0 still load.
+- Mods should now carry <code>"api": 2</code>. A mod without it is read as a 1.0 mod and translated.
+- The source is split into <code>src/core</code>, <code>src/client</code> and <code>src/ui</code>. The load order lives in <code>tools/manifest.js</code>.</p>
+<h2 id="100">1.0.0<a class="headerlink" href="#100" title="Permanent link">#</a></h2>
+<p>First version: nine tribes, mods and texture packs, the tribe creator, local multiplayer, transferable saves, sound and animation, the map editor.</p></div></section>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Tessarch is free software under the <a href="https://github.com/lionblaze55/tessarch/blob/main/LICENSE">MIT licence</a>. It is an independent project, not affiliated with any other game or studio.</p>
+    <p><a href="https://github.com/lionblaze55/tessarch">Source</a> · <a href="https://github.com/lionblaze55/tessarch/issues">Report a bug</a> · <a href="privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="assets/site.js" defer></script>
+</body>
+</html>
