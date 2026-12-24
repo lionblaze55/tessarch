@@ -64,6 +64,64 @@
     return s;
   }
 
+  // Has this tribe run out of things to do on its own land? Then it should look across the water.
+  function landlocked(S, p) {
+    const pl = S.players[p], seen = new Set(), queue = T.citiesOf(S, p).map(c => [c.x, c.y]);
+    for (const [x, y] of queue) seen.add(T.idx(S, x, y));
+    let frontier = false;
+    while (queue.length) {
+      const [x, y] = queue.pop();
+      for (const [a, b] of T.neighbors(S, x, y)) {
+        const i = T.idx(S, a, b), t = S.tiles[i], terr = T.db.terrains[t.t];
+        if (seen.has(i)) continue;
+        if (!pl.explored[i]) { frontier = true; continue; }
+        if (!terr.land && !t.road) continue;
+        if (t.village || t.ruin || (t.city && S.cities[t.city].o !== p)) return false;
+        seen.add(i); queue.push([a, b]);
+      }
+    }
+    return !frontier || S.turn >= 8;
+  }
+
+  // The first leg of a trip that may cross water: walk to a port of ours, sail, land, walk on.
+  // Returns the tile to move to now, or null when nothing worth the trip can be reached.
+  function voyage(S, u, reach) {
+    const p = u.o, pl = S.players[p], naval = !!T.unitDef(S, p, u.t).naval;
+    const start = [u.x, u.y, naval ? 1 : 0]; // stage: 0 before boarding, 1 at sea, 2 landed again
+    const key = (x, y, s) => T.idx(S, x, y) * 3 + s;
+    const from = new Map([[key(...start), null]]), queue = [[...start, 0]];
+    let best = null, bw = 0;
+    for (let q = 0; q < queue.length; q++) {
+      const [x, y, s, d] = queue[q];
+      const t = T.tile(S, x, y);
+      let w = 0;
+      if (d) {
+        if (t.village) w = 30; else if (t.city && S.cities[t.city].o !== p) w = 26; else if (t.ruin) w = 16;
+        else if (s === 1 && T.neighbors(S, x, y).some(([a, b]) => !pl.explored[T.idx(S, a, b)])) w = 12;
+      }
+      if (w && w - d * 0.5 > bw) { bw = w - d * 0.5; best = [x, y, s]; }
+      for (const [a, b] of T.neighbors(S, x, y)) {
+        const nt = T.tile(S, a, b), terr = T.db.terrains[nt.t];
+        if (!pl.explored[T.idx(S, a, b)]) continue;
+        let ns;
+        if (terr.water) {
+          if (s === 2 || (terr.needTech && !pl.techs[terr.needTech])) continue;
+          if (s === 0 && !(nt.b === 'port' && nt.o && S.cities[nt.o] && S.cities[nt.o].o === p)) continue;
+          ns = 1;
+        } else {
+          if (terr.needTech && !pl.techs[terr.needTech]) continue;
+          ns = s === 1 ? 2 : s;
+        }
+        const k = key(a, b, ns);
+        if (from.has(k)) continue;
+        from.set(k, [x, y, s]); queue.push([a, b, ns, d + 1]);
+      }
+    }
+    // Walk the route back from its end; the last tile that can be reached this turn is the move
+    for (let n = best; n; n = from.get(key(...n))) if (reach[n[0] + ',' + n[1]]) return reach[n[0] + ',' + n[1]];
+    return null;
+  }
+
   function aiEconomy(S, p, memo) {
     const pl = S.players[p];
     const cities = T.citiesOf(S, p);
@@ -84,7 +142,7 @@
           const n = T.neighbors(S, t.x, t.y).filter(([x, y]) => T.tile(S, x, y).b === adj).length;
           v = n / Math.max(1, def.cost);
         }
-        if (def.building === 'port') v = cities.length < 3 && !memo.port ? 0.5 : 0.08;
+        if (def.building === 'port') v = memo.sea && !memo.port ? 6 : cities.length < 3 && !memo.port ? 0.5 : 0.08;
         if (def.building === 'monument') v = 5;
         if (def.building && T.db.buildings[def.building].temple) v = pl.stars > 40 ? 0.1 : 0;
         if (id === 'clear') v = 0;
@@ -109,6 +167,7 @@
     }
     const waterShare = S.tiles.filter(t => T.db.terrains[t.t].water).length / S.tiles.length;
     if (waterShare > 0.45) { wanted.fishing = (wanted.fishing || 0) + 6; wanted.sailing = (wanted.sailing || 0) + 3; }
+    if (memo.sea) { wanted.fishing = (wanted.fishing || 0) + 14; wanted.sailing = (wanted.sailing || 0) + 12; wanted.navigation = (wanted.navigation || 0) + 4; }
     wanted.riding = (wanted.riding || 0) + 1.2; wanted.archery = (wanted.archery || 0) + 1; wanted.smithing = (wanted.smithing || 0) + 1.5; wanted.mining = (wanted.mining || 0) + 0.8;
     wanted.heraldry = (wanted.heraldry || 0) + 1; wanted.engineering = (wanted.engineering || 0) + 1;
     let tb = null, tv = 0;
@@ -122,7 +181,7 @@
       if (v > tv) { tv = v; tb = id; }
     }
     const army = units.length, wantArmy = Math.max(2, cities.length * (d === 'easy' ? 1.2 : 2));
-    if (tb && (army >= wantArmy * 0.6 || pl.stars > 12) && tv > 0.03) return { k: 'tech', p, id: tb };
+    if (tb && (army >= wantArmy * 0.6 || pl.stars > 12) && (tv > 0.03 || pl.stars > 40)) return { k: 'tech', p, id: tb };
 
     // Training
     const train = T.trainable(S, p).map(id => [id, T.unitDef(S, p, id)]);
@@ -140,7 +199,7 @@
     memo.done = memo.done || {};
     memo.moves = memo.moves || 0;
     const aggr = AGGR[pl.difficulty] || 0.85;
-    if (++memo.moves > 120) return { k: 'end', p };
+    if (++memo.moves > 600) return { k: 'end', p };
 
     // City rewards
     for (const c of T.citiesOf(S, p)) {
@@ -148,13 +207,18 @@
         const r = T.rewardFor(c.pending[0]);
         if (r) {
           let id = r.options[0].id;
-          if (r.options.some(o => o.id === 'walls') && !c.cap) id = 'treasury';
+          if (r.options.some(o => o.id === 'walls') && !T.isCapitalOf(S, c)) id = 'treasury';
           if (r.options.some(o => o.id === 'colossus') && pl.difficulty !== 'easy') id = 'colossus';
           return { k: 'reward', p, c: c.id, id };
         }
       }
     }
 
+    if (memo.sea === undefined) {
+      memo.sea = landlocked(S, p);
+      memo.port = S.tiles.some(t => t.b === 'port' && t.o && S.cities[t.o] && S.cities[t.o].o === p);
+      memo.home = T.citiesOf(S, p).length; // this many units stay behind
+    }
     const cap = T.citiesOf(S, p)[0];
     const us = T.unitsOf(S, p).sort((a, b) => a.id.localeCompare(b.id));
     for (const u of us) {
@@ -188,6 +252,10 @@
 
       const reach = T.reach(S, u);
       const keys = Object.keys(reach);
+      if (keys.length && !u.attacked && (d.naval || (memo.sea && us.length > memo.home))) {
+        const n = voyage(S, u, reach);
+        if (n) return { k: 'move', p, u: u.id, x: n.x, y: n.y };
+      }
       if (keys.length) {
         const gs = goals(S, u);
         let bv = moveScore(S, u, u.x, u.y, gs, cap), bk = null;

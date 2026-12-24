@@ -493,7 +493,7 @@
         case 'eliminated':
           F.sfx('gong');
           R.shake(5, 500, 0);
-          G.ui.toast(S.players[e.p].name + ' has fallen.');
+          if (!G.isLocal(e.p)) G.ui.toast(S.players[e.p].name + ' has fallen.'); // your own fall gets a dialog, from game.js
           break;
       }
     }

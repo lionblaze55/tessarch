@@ -408,7 +408,7 @@
   function foundCity(S, x, y, owner, capital) {
     const t = tile(S, x, y);
     const c = {
-      id: 'c' + (S.nextId++), x, y, o: owner, name: cityName(S, owner), level: 1, pop: 0, cap: !!capital,
+      id: 'c' + (S.nextId++), x, y, o: owner, name: cityName(S, owner), level: 1, pop: 0, cap: !!capital, capOf: capital ? owner : undefined,
       walls: false, income: 0, parks: 0, pending: [], radius: 1, connected: false, born: S.turn,
     };
     S.cities[c.id] = c;
@@ -467,6 +467,8 @@
   // ---------- Queries ----------
   T.citiesOf = (S, p) => Object.values(S.cities).filter(c => c.o === p);
   T.unitsOf = (S, p) => Object.values(S.units).filter(u => u.o === p);
+  // A capital only counts as one for the tribe that founded it. In anyone else's hands it is an ordinary city.
+  T.isCapitalOf = (S, c) => !!c.cap && c.capOf === c.o;
   T.supported = (S, c) => Object.values(S.units).filter(u => u.home === c.id).length;
   T.unitCap = (S, c) => c.level + T.db.rules.unitCapBonus;
 
@@ -485,7 +487,7 @@
   };
 
   T.cityIncome = function (S, c) {
-    let n = c.level + (c.cap ? 1 : 0) + (c.workshop || 0) + (c.income || 0); // workshop: saves from before 1.1
+    let n = c.level + (T.isCapitalOf(S, c) ? 1 : 0) + (c.workshop || 0) + (c.income || 0); // workshop: saves from before 1.1
     const occupant = unitAt(S, c.x, c.y);
     if (occupant && occupant.o !== c.o) return 0;
     for (const t of S.tiles) {
@@ -576,7 +578,7 @@
       for (const [nx, ny] of neighbors(S, cur.x, cur.y)) {
         if (!T.canEnter(S, u, nx, ny)) continue;
         const nt = tile(S, nx, ny), terr = T.db.terrains[nt.t];
-        const roadLink = (nt.road || nt.city) && (curT.road || curT.city);
+        const roadLink = !d.naval && (nt.road || nt.city) && (curT.road || curT.city);
         let left = cur.left - (roadLink ? 1 : 2);
         if (left < 0) continue;
         const naval = d.naval;
@@ -694,6 +696,7 @@
     if (def.unit) {
       const u = unitAt(S, x, y);
       if (!u || u.o !== p) return 'Needs one of your units here';
+      if (u.attacked) return 'This unit has already acted';
     }
     const occ = unitAt(S, x, y);
     if (occ && occ.o !== p) return 'An enemy is standing here';
@@ -731,11 +734,10 @@
 
   // ---------- Network (roads and ports) ----------
   function recomputeConnections(S, p, events) {
-    const caps = T.citiesOf(S, p).filter(c => c.cap);
-    if (!caps.length) return;
-    const cap = caps[0];
-    const seen = new Set([idx(S, cap.x, cap.y)]);
-    const q = [[cap.x, cap.y]];
+    // Without a capital nothing is linked, until it is won back
+    const cap = T.citiesOf(S, p).find(c => T.isCapitalOf(S, c));
+    const seen = new Set(cap ? [idx(S, cap.x, cap.y)] : []);
+    const q = cap ? [[cap.x, cap.y]] : [];
     const passable = t => {
       if (t.o && S.cities[t.o] && S.cities[t.o].o !== p) return false;
       return t.road || t.b === 'port' || (t.city && S.cities[t.city].o === p);
@@ -769,9 +771,20 @@
       if (now !== c.connected) {
         c.connected = now;
         const delta = now ? 1 : -1;
-        addPop(S, c, delta, events); addPop(S, cap, delta, events);
+        addPop(S, c, delta, events);
+        if (cap) addPop(S, cap, delta, events);
         if (now) events.push({ type: 'connect', city: c.id });
       }
+    }
+  }
+  // A city about to change hands loses its links first, so the growth they gave is not kept or counted twice
+  function unlink(S, c, events) {
+    const cap = T.citiesOf(S, c.o).find(q => T.isCapitalOf(S, q));
+    const cut = c === cap ? T.citiesOf(S, c.o).filter(q => q.connected) : c.connected ? [c] : [];
+    for (const q of cut) {
+      q.connected = false;
+      addPop(S, q, -1, events);
+      if (cap) addPop(S, cap, -1, events);
     }
   }
   T.connectedCount = (S, p) => T.citiesOf(S, p).filter(c => c.connected).length;
@@ -803,8 +816,15 @@
     if (e.park) c.parks += e.park;
     if (e.unit && T.db.units[e.unit]) {
       let spot = !tile(S, c.x, c.y).u ? [c.x, c.y] : null;
-      if (!spot) spot = neighbors(S, c.x, c.y).find(([x, y]) => !tile(S, x, y).u && T.db.terrains[tile(S, x, y).t].land && (!T.db.terrains[tile(S, x, y).t].needTech || T.hasTech(S, c.o, T.db.terrains[tile(S, x, y).t].needTech)));
-      if (spot) { const u = spawn(S, c.o, e.unit, spot[0], spot[1], null, true); events.push({ type: 'spawn', unit: u.id, x: u.x, y: u.y }); }
+      // A crowded city: the closest free land, up to three tiles away
+      for (let r = 1; r <= 3 && !spot; r++) {
+        spot = neighbors(S, c.x, c.y, r).find(([x, y]) => {
+          const t = tile(S, x, y), terr = T.db.terrains[t.t];
+          return !t.u && !t.city && terr.land && (!terr.needTech || T.hasTech(S, c.o, terr.needTech));
+        });
+      }
+      if (!spot) pl.stars += T.db.units[e.unit].cost || 0; // nowhere at all to stand: its worth in stars instead
+      else { const u = spawn(S, c.o, e.unit, spot[0], spot[1], null, true); events.push({ type: 'spawn', unit: u.id, x: u.x, y: u.y }); }
     }
     if (e.survey || e.explorer) {
       let x = c.x, y = c.y;
@@ -933,7 +953,8 @@
       }
       case 'disband': {
         const u = S.units[a.u];
-        pl.stars += Math.floor(T.unitDef(S, u.o, u.t).cost / 2);
+        // A ship is paid for together with the unit aboard
+        pl.stars += Math.floor((T.unitDef(S, u.o, u.t).cost + (u.cargo ? T.unitDef(S, u.o, u.cargo).cost : 0)) / 2);
         ev.push({ type: 'death', x: u.x, y: u.y, t: u.t, o: u.o });
         removeUnit(S, u);
         break;
@@ -1001,7 +1022,6 @@
     // Multi-step movement: a unit that still has budget may move again only through "left"
     if (u.left > 0 && !u.attacked && !escaping) { /* the remaining budget is dropped: moves are one go */ }
     for (const [px, py] of path) reveal(S, u.o, px, py, visionOf(S, u));
-    u.revealed = false;
     ev.push({ type: 'move', u: u.id, path, o: u.o, t: type0, morph });
   }
 
@@ -1025,7 +1045,7 @@
     u.revealed = true;
     if (d.skills.includes('sway')) {
       ev.push({ type: 'convert', x: v.x, y: v.y, from: u.x, fromY: u.y });
-      v.o = u.o; v.home = null; v.moved = v.attacked = true;
+      v.o = u.o; v.home = null; v.moved = v.attacked = true; v.persist = v.canEscape = false;
       reveal(S, u.o, v.x, v.y, visionOf(S, v));
       u.attacked = true; u.moved = true; u.persist = false;
       return;
@@ -1065,9 +1085,8 @@
     }
     u.attacked = true;
     u.persist = canPersist;
-    if (d.skills.includes('withdraw') && !u.moved) { u.moved = true; u.canEscape = true; }
-    else if (d.skills.includes('withdraw') && !killed) { u.canEscape = true; }
-    if (!d.skills.includes('withdraw')) u.moved = true;
+    u.moved = true;
+    u.canEscape = hasSkill(S, u, 'withdraw'); // asked of what it is now: a rider that ended up on a raft stays put
   }
 
   function doCapture(S, u, ev) {
@@ -1081,8 +1100,8 @@
     } else {
       c = S.cities[t.city];
       const prev = c.o;
+      unlink(S, c, ev);
       c.o = u.o;
-      c.connected = false;
       c.pending = [];
       for (const q of Object.values(S.units)) if (q.home === c.id && q.o === prev) q.home = null;
       ev.push({ type: 'capture', city: c.id, x: c.x, y: c.y, from: prev, o: u.o });
@@ -1132,9 +1151,16 @@
     if ('building' in def) {
       if (def.building === null && t.b) {
         // Removing a building takes back the population it was worth
-        const lost = T.db.buildings[t.b];
-        if (lost && c && lost.popAdj === undefined) addPop(S, c, -1, ev);
+        const gone = t.b, lost = T.db.buildings[gone] || {};
+        const made = Object.values(T.db.actions).find(q => q.building === gone) || {};
         t.b = null; t.age = 0;
+        const beside = neighbors(S, x, y).map(([a, b]) => tile(S, a, b));
+        if (c) addPop(S, c, -((made.pop || 0) + (lost.popAdj ? beside.filter(q => q.b === lost.popAdj).length : 0)), ev);
+        // Mills and forges next door lose what this building fed them
+        for (const q of beside) {
+          const qd = q.b && T.db.buildings[q.b];
+          if (qd && qd.popAdj === gone && S.cities[q.o] && S.cities[q.o].o === p) addPop(S, S.cities[q.o], -1, ev);
+        }
       } else if (def.building) {
         t.b = def.building; t.age = 0;
         const bd = T.db.buildings[def.building] || {};

@@ -5,7 +5,7 @@
     S: null, mods: [], net: null, memo: {}, seq: 0, gameId: null, lastCurHuman: 0,
   };
 
-  G.ui = { refresh() {}, toast() {}, handoff() {}, over() {}, reward() {}, ruin() {}, netStatus() {} };
+  G.ui = { refresh() {}, toast() {}, handoff() {}, over() {}, fallen() {}, reward() {}, ruin() {}, netStatus() {} };
 
   // ---------- Who plays here ----------
   G.isLocal = function (p) {
@@ -25,7 +25,7 @@
     opts = opts || {};
     G.S = S;
     G.mods = mods || [];
-    G.memo = {}; G.seq = opts.seq || 0;
+    G.memo = {}; G.seq = opts.seq || 0; held = false;
     G.gameId = opts.gameId || S.gameId || ('g' + Date.now().toString(36));
     S.gameId = G.gameId;
     R.S = S; R.demo = false;
@@ -74,11 +74,18 @@
       for (const c of G.net.conns) c.send(msg);
     }
     G.play(r.events);
+    announceFallen(r.events);
     if (a.k === 'end' || S.over) G.autosave();
     else if (G.seq % 8 === 0) G.autosave();
     afterAction(prev);
     return r;
   };
+
+  // Tells people on this device when they are out of the game
+  function announceFallen(events) {
+    if (G.S.over) return;
+    for (const e of events) if (e.type === 'eliminated' && G.isLocal(e.p)) G.ui.fallen(e.p);
+  }
 
   function afterAction(prev) {
     const S = G.S;
@@ -102,17 +109,17 @@
     const S = G.S;
     if (!S) return;
     if (S.over) { G.ui.over(S.over); return; }
-    if (!G.isAuth()) return;
-    const pl = S.players[S.cur];
-    if (pl.kind === 'ai') {
-      tickTimer = setTimeout(aiStep, 10);
-    }
-    // Rewards waiting for a person on this device
+    // Rewards waiting for a person on this device, whether it hosts or not
     if (G.isLocal(S.cur)) {
       const c = T.citiesOf(S, S.cur).find(q => q.pending.length);
       if (c) G.ui.reward(c);
     }
+    if (!G.isAuth() || held) return;
+    if (S.players[S.cur].kind === 'ai') tickTimer = setTimeout(aiStep, 10);
   };
+  // Holds the computer's turns while a dialog needs an answer
+  let held = false;
+  G.hold = on => { held = on; if (on) clearTimeout(tickTimer); else G.tick(); };
   G.stopTick = () => clearTimeout(tickTimer);
 
   let lastVisible = 0;
@@ -165,7 +172,7 @@
   G.autosave = async function () {
     if (!G.S) return;
     const snap = G.snapshot();
-    const meta = { id: G.gameId, title: snap.title, savedAt: snap.savedAt, size: G.S.size, tribe: G.S.players[R.viewer].tribe, turn: G.S.turn, mode: G.S.mode, over: !!G.S.over, players: G.S.players.length };
+    const meta = { id: G.gameId, title: snap.title, savedAt: snap.savedAt, size: G.S.size, tribe: G.S.players[R.viewer].tribe, turn: G.S.turn, mode: G.S.mode, over: !!G.S.over || !G.S.players.some(p => p.kind === 'human' && p.alive), players: G.S.players.length };
     await T.Store.set('save:' + G.gameId, snap);
     const list = (await T.Store.get('saves')) || [];
     const i = list.findIndex(q => q.id === G.gameId);
@@ -362,7 +369,7 @@
     switch (m.type) {
       case 'lobby': net.lobby = m; G.ui.netStatus(); break;
       case 'full': G.ui.netFull(m.text); break;
-      case 'rej': G.ui.toast(m.err); G.ui.refresh(); break;
+      case 'rej': G.ui.toast(m.err); G.ui.refresh(); G.tick(); break;
       case 'start':
         net.seat = m.seat;
         await M.applyAll(m.mods || []);
@@ -381,6 +388,7 @@
         if (!r.ok) { net.host.send({ type: 'resync' }); return; }
         G.seq = m.n;
         G.play(r.events);
+        announceFallen(r.events);
         if (m.h && T.hash(S) !== m.h) { net.host.send({ type: 'resync' }); }
         afterAction(prev);
         break;
@@ -388,7 +396,8 @@
       case 'kind': if (G.S) { G.S.players[m.p].kind = m.kind; G.ui.refresh(); } break;
       case 'state':
         G.S = m.state; R.S = m.state; G.seq = m.seq;
-        R.touch(); G.ui.refresh();
+        R.sel = R.reach = R.targets = null;
+        R.touch(); G.ui.refresh(); G.tick();
         G.ui.toast('Back in sync with the host.');
         break;
     }
