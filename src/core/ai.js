@@ -66,7 +66,7 @@
       if (t.b && t.b !== 'monument') s += 2; // something to wreck
       if ((T.perk(S, host, 'snare') || []).includes(t.t)) s -= 5;
     }
-    if ((perks.hideIn || []).includes(t.t)) s += 2.5;
+    if ((perks.hideIn || []).includes(t.t)) s += 1;
     // Thin ice: nobody wants to be out there when it melts
     if (terr.water && !t.road && !perks.freeze && t.b !== 'port' && !T.unitDef(S, u.o, u.t).naval) { const q = T.season(S); s -= q && q.effect.freeze && q.left > 2 ? 1 : 12; }
     return s;

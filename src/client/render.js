@@ -5,7 +5,7 @@
   const HW = A.HW, HH = A.HH;
   let cv, g, dpr = 1, W = 0, H = 0;
   const cam = R.cam = { x: 0, y: 0, z: 1 };
-  R.S = null; R.viewer = 0; R.sel = null; R.reach = null; R.targets = null; R.hint = null;
+  R.S = null; R.viewer = 0; R.sel = null; R.reach = null; R.targets = null; R.hint = null; R.plan = null;
   R.fx = []; R.unitAnim = {}; R.onTap = null; R.reduce = false; R.demo = false;
   R.ufx = {}; R.tfx = {};
   let dirty = true, running = false, lastFrame = 0, idleOnly = false;
@@ -259,19 +259,25 @@
     if (selKey !== lastSelKey) { lastSelKey = selKey; selT0 = now; }
     if (R.reach !== lastReach) { lastReach = R.reach; reachT0 = now; }
 
+    const season = T.season(S);
+    A.season = season ? season.id : null;
     const viewW = W / cam.z / 2 + 90, viewH = H / cam.z / 2 + 110;
     const vis = (sx, sy) => Math.abs(sx - cam.x) < viewW && Math.abs(sy - cam.y) < viewH;
     const expl = R.demo ? null : S.players[R.viewer].explored;
     const frame = R.reduce ? 0 : Math.floor(now / 650) % 4;
     const n = S.size, tiles = S.tiles;
     const isExplored = i => !expl || expl[i];
-    // Clouds puff away from newly explored tiles
+    // Slabs turn over where new land is discovered, the closest first
     if (expl) {
       if (prevS !== S || prevViewer !== R.viewer || !prevExpl || prevExpl.length !== expl.length) {
         prevExpl = Uint8Array.from(expl); prevS = S; prevViewer = R.viewer; cloudFx = {};
       } else {
         let first = -1;
-        for (let i = 0; i < expl.length; i++) if (expl[i] && !prevExpl[i]) { prevExpl[i] = 1; if (!R.reduce) cloudFx[i] = now; if (first < 0) first = i; }
+        for (let i = 0; i < expl.length; i++) if (expl[i] && !prevExpl[i]) {
+          prevExpl[i] = 1;
+          if (first < 0) first = i;
+          if (!R.reduce) cloudFx[i] = now + Math.min(420, Math.max(Math.abs(i % n - first % n), Math.abs(Math.floor(i / n) - Math.floor(first / n))) * 70);
+        }
         if (first >= 0 && T.Feel) T.Feel.sfx('reveal', T.Feel.at(first % n, Math.floor(first / n)));
       }
     }
@@ -290,7 +296,8 @@
         const x = s - y, i = y * n + x, t = tiles[i];
         const [sx, sy] = toScreen(x, y);
         if (!vis(sx, sy) || !isExplored(i) || !T.db.terrains[t.t] || !T.db.terrains[t.t].water) continue;
-        A.draw(g, A.terrain(t, T.climateOf(S, t), frame), sx, sy + 6);
+        if (cloudFx[i] !== undefined && now < cloudFx[i] + 190) continue; // still under its slab
+        A.draw(g, T.frozen(S, t) ? A.ice(t.v || 0) : A.terrain(t, T.climateOf(S, t), frame), sx, sy + 6);
       }
     }
     // Pass 2: flat land, roads, borders, overlays
@@ -301,13 +308,16 @@
         if (!vis(sx, sy) || !isExplored(i)) continue;
         const td = T.db.terrains[t.t] || {};
         if (td.water) continue;
+        if (t.float) { A.draw(g, T.season(S) && T.season(S).effect.freeze ? A.ice(t.v || 0) : A.terrain({ t: 'shallow', v: t.v }, null, frame), sx, sy + 6); A.draw(g, A.raftwork(), sx, sy); continue; }
         // A flat image-pack terrain replaces the ground; forests and peaks stand in pass 3
         const flat = t.t !== 'forest' && t.t !== 'mountain';
         A.draw(g, flat ? A.terrain(t, T.climateOf(S, t), frame) : A.terrain(t, T.climateOf(S, t), 0, true), sx, sy);
+        if (flat && T.flooded(S, t)) A.draw(g, A.flood(t.v || 0), sx, sy);
       }
     }
     drawRoads(vis, isExplored);
     drawBorders(vis, isExplored);
+    drawMosaics(vis, isExplored);
     drawHighlightsUnder(vis);
 
     // Pass 3: everything standing, back to front
@@ -317,12 +327,17 @@
         const [sx, sy] = toScreen(x, y);
         if (!vis(sx, sy)) continue;
         if (!isExplored(i)) { A.draw(g, A.cloud(t.v), sx, sy); continue; }
-        drawTileObjects(t, x, y, sx, sy, now, i);
         const cf = cloudFx[i];
-        if (cf !== undefined) {
-          const k = (now - cf) / 750;
+        if (cf === undefined) { drawTileObjects(t, x, y, sx, sy, now, i); continue; }
+        // The slab stands up on its edge and is gone; what was under it grows into view
+        const k = (now - cf) / 380;
+        if (k < 0.5) drawScaled(A.cloud(t.v), sx, sy - Math.max(0, k) * 30, Math.max(0.02, Math.cos(Math.max(0, k) * Math.PI)), 1, 1);
+        else {
+          const e = clamp01((k - 0.5) * 2);
+          g.save(); g.translate(sx, sy); g.scale(0.4 + 0.6 * easeOut(e), 0.4 + 0.6 * easeOut(e)); g.translate(-sx, -sy);
+          drawTileObjects(t, x, y, sx, sy, now, i);
+          g.restore();
           if (k >= 1) delete cloudFx[i];
-          else { const e = easeOut(k); drawScaled(A.cloud(t.v), sx, sy - e * 26, 1 + e * 0.35, 1 + e * 0.35, Math.pow(1 - k, 1.6)); }
         }
       }
     }
@@ -376,11 +391,12 @@
       const c = S.cities[t.city];
       if (c) {
         const owner = S.players[c.o].tribe;
-        if (c.walls) A.draw(g, A.wallsBack(owner), sx, sy);
+        const walled = T.walled(S, c), parks = c.parks + T.mosaicEffect(S, c, 'park');
+        if (walled) A.draw(g, A.wallsBack(owner), sx, sy);
         const spr = A.city(c.level, owner, T.isCapitalOf(S, c));
         if (ts === 1) A.draw(g, spr, sx, sy); else { g.save(); g.translate(sx, sy + 14); g.scale(ts, ts * (2 - Math.min(1.1, ts) * 0.98)); A.draw(g, spr, 0, -14); g.restore(); }
-        if (c.parks) for (let k = 0; k < Math.min(c.parks, 2); k++) A.gem(g, sx - 26 + k * 52, sy + 3, 6, '#4f9e45');
-        if (c.walls) A.draw(g, A.wallsFront(owner), sx, sy);
+        if (parks) for (let k = 0; k < Math.min(parks, 2); k++) A.gem(g, sx - 26 + k * 52, sy + 3, 6, '#4f9e45');
+        if (walled) A.draw(g, A.wallsFront(owner), sx, sy);
       }
     }
     const u = t.u && S.units[t.u];
@@ -456,7 +472,8 @@
     if (!R.demo && !T.unitVisible(S, R.viewer, u)) return;
     const tribe = S.players[u.o].tribe;
     const spent = u.o === S.cur && u.moved && u.attacked && !u.canEscape && !u.persist;
-    const hidden = T.hasSkill(S, u, 'stealth') && !u.revealed;
+    const hides = T.perk(S, u.o, 'hideIn');
+    const hidden = !u.revealed && (T.hasSkill(S, u, 'stealth') || (!!hides && hides.includes(T.tile(S, u.x, u.y).t)));
     const xf = unitXform(u, now, moving);
     if (squash) { xf.sy *= squash; xf.sx *= 2 - squash; }
     let alpha = xf.alpha;
@@ -539,6 +556,42 @@
     }
   }
 
+  // Finished mosaics are inlaid with gold, in the pattern's own colour
+  function drawMosaics(vis, isExplored) {
+    const S = R.S, n = S.size;
+    for (const c of Object.values(S.cities)) for (const [id, cells] of Object.entries(c.mosaics || {})) {
+      const m = T.db.mosaics[id]; if (!m) continue;
+      for (const i of cells) {
+        if (!isExplored(i)) continue;
+        const t = S.tiles[i], [sx, y0] = toScreen(i % n, Math.floor(i / n));
+        if (!vis(sx, y0)) continue;
+        const sy = T.db.terrains[t.t] && T.db.terrains[t.t].water ? y0 + 6 : y0;
+        g.lineJoin = 'round';
+        g.strokeStyle = m.color || '#ffc83d'; g.lineWidth = 6; diamond(sx, sy, 0.86); g.stroke();
+        g.strokeStyle = '#ffdf85'; g.lineWidth = 1.8; diamond(sx, sy, 0.925); g.stroke(); diamond(sx, sy, 0.79); g.stroke();
+        g.fillStyle = '#fff3c9';
+        for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const px = sx + a * HW * 0.86, py = sy + b * HH * 0.86; g.beginPath(); g.moveTo(px - 4, py); g.lineTo(px, py - 2.4); g.lineTo(px + 4, py); g.lineTo(px, py + 2.4); g.closePath(); g.fill(); }
+      }
+    }
+  }
+  // Where a pattern could go: finished cells solid, missing ones pulsing with a ghost of what belongs there
+  function drawPlan(now) {
+    const S = R.S, pulse = R.reduce ? 0.8 : 0.65 + Math.sin(now / 260) * 0.2;
+    for (const [x, y, what, done] of R.plan.cells) {
+      const [sx, sy0] = toScreen(x, y), t = T.tile(S, x, y);
+      const sy = T.db.terrains[t.t].water ? sy0 + 6 : sy0;
+      g.globalAlpha = done ? 1 : pulse;
+      g.strokeStyle = done ? '#7fe08a' : '#ffc83d'; g.lineWidth = 4; diamond(sx, sy, 0.9); g.stroke();
+      if (!done) {
+        g.fillStyle = 'rgba(255,200,61,.25)'; diamond(sx, sy, 0.9); g.fill();
+        if (T.db.buildings[what]) A.draw(g, A.building(what, S.players[R.viewer].tribe), sx, sy);
+        else if (what === 'road') { g.strokeStyle = A.palette.road; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(sx - 22, sy); g.lineTo(sx + 22, sy); g.stroke(); }
+      }
+    }
+    g.globalAlpha = 1;
+    if (!R.reduce) dirty = true;
+  }
+
   function diamond(sx, sy, k) {
     g.beginPath();
     g.moveTo(sx - HW * k, sy); g.lineTo(sx, sy - HH * k); g.lineTo(sx + HW * k, sy); g.lineTo(sx, sy + HH * k);
@@ -600,6 +653,7 @@
       }
       if (R.targets.length) dirty = true;
     }
+    if (R.plan) drawPlan(now);
     if (R.hint) drawHint(now);
   }
   // The tutorial's pointer: a gold ring on the tile and an arrow bobbing above it
@@ -665,6 +719,7 @@
           g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = 'rgba(20,10,10,.7)';
           g.strokeText(f.text, 0, 0);
           g.fillStyle = f.color || '#fff'; g.fillText(f.text, 0, 0);
+          if (f.tess) A.tessera(g, g.measureText(f.text).width / 2 + size * 0.6, 0, size * 0.5);
           g.restore();
           break;
         }
@@ -703,6 +758,13 @@
           g.globalAlpha = 1 - k; g.strokeStyle = f.color || '#fff'; g.lineWidth = 4 * (1 - k) + 1;
           diamond(sx, sy, 0.4 + easeOut(k) * 1.1); g.stroke(); g.globalAlpha = 1;
           break;
+        case 'inlay': { // gold running round a tile as its mosaic is finished
+          g.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
+          g.fillStyle = f.color; const a0 = g.globalAlpha; g.globalAlpha = a0 * 0.45; diamond(sx, sy, 0.95 * easeOut(Math.min(1, k * 3))); g.fill();
+          g.globalAlpha = a0; g.strokeStyle = '#ffe9a8'; g.lineWidth = 5; diamond(sx, sy, 0.95 + easeOut(k) * 0.12); g.stroke();
+          g.globalAlpha = 1;
+          break;
+        }
         case 'tap':
           g.globalAlpha = (1 - k) * 0.8; g.strokeStyle = '#ffffff'; g.lineWidth = 2.5;
           diamond(sx, sy, 0.55 + easeOut(k) * 0.45); g.stroke(); g.globalAlpha = 1;

@@ -124,6 +124,19 @@
       if (a && a.tech && !db.techs[a.tech]) errors.push(`Action "${id}" needs unknown tech "${a.tech}".`);
       if (a && a.building && !db.buildings[a.building]) errors.push(`Action "${id}" builds unknown building "${a.building}".`);
     }
+    const WORDS = ['.', 'road', 'city', 'anytemple'];
+    for (const id of Object.keys(c.mosaics || {})) {
+      const q = db.mosaics[id];
+      if (!q) continue;
+      if (!q.name) errors.push(`Mosaic "${id}" needs a name.`);
+      if (!Array.isArray(q.grids) || !q.grids.length || !q.grids.every(Array.isArray)) { errors.push(`Mosaic "${id}" needs "grids": a list of drawings, each a list of rows.`); continue; }
+      for (const w of new Set(q.grids.flat().join(' ').trim().split(/\s+/))) if (!WORDS.includes(w) && !db.buildings[w] && !db.terrains[w]) errors.push(`Mosaic "${id}" uses "${w}", which is not a building or terrain.`);
+      if (q.effect && q.effect.unit && !db.units[q.effect.unit]) errors.push(`Mosaic "${id}" gives unknown unit "${q.effect.unit}".`);
+    }
+    if (c.seasons !== undefined) {
+      if (!Array.isArray(c.seasons)) errors.push('"seasons" must be a list.');
+      else c.seasons.forEach((q, i) => { if (!q || !q.id || !q.name || !Number.isInteger(q.turns) || q.turns < 1) errors.push(`Season ${i + 1} needs an id, a name and a whole number of turns.`); });
+    }
     for (const [sec, ids] of Object.entries(m.remove || {})) {
       if (!Array.isArray(ids)) errors.push(`"remove.${sec}" must be a list of ids.`);
       if (sec === 'terrains') for (const id of ids) if (['field', 'forest', 'mountain', 'shallow', 'ocean'].includes(id)) errors.push(`The core terrain "${id}" cannot be removed.`);

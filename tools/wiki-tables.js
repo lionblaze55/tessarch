@@ -15,12 +15,13 @@ fs.writeFileSync(path.join(root, 'docs/Tribes.md'), `# Tribes
 
 ${NOTE}
 A tribe decides your first technology, your first unit, what your homeland looks like and which resources are common
-there. Every tribe's capital can reach level 2 with one cheap technology at most. Solmere is the easiest to learn with
+there. Each also has a power: one rule that works differently for them.
+Every tribe's capital can reach level 2 with one cheap technology at most. Solmere is the easiest to learn with
 and Vorn the hardest.
 
-| Tribe | Starts with | Special |
+| Tribe | Starts with | Power |
 |---|---|---|
-${tribes.map(t => `| **[${t.name}](#${t.name.toLowerCase()})** | ${facts(t)['Starts with']} | ${facts(t).Special || '–'} |`).join('\n')}
+${tribes.map(t => `| **[${t.name}](#${t.name.toLowerCase()})** | ${facts(t)['Starts with']} | ${t.power.desc} |`).join('\n')}
 
 ${tribes.map(t => `## ${t.name}\n\n${t.desc}\n\n${t.play}\n\n${T.tribeFacts(t).map(([k, v]) => `- **${k}:** ${v}`).join('\n')}`).join('\n\n')}
 
@@ -35,7 +36,7 @@ const shipTech = { [c.units.raft.name]: c.techs.fishing.name };
 for (const u of Object.values(c.units)) for (const up of u.upgrades || []) shipTech[c.units[up.to].name] = c.techs[up.tech].name;
 const rows = Object.values(c.units).map(u => {
   (u.skills || []).forEach(s => skills.add(s));
-  const from = u.tech ? c.techs[u.tech].name : shipTech[u.name] || (u.noTrain ? 'City reward' : 'Start');
+  const from = u.tech ? c.techs[u.tech].name : shipTech[u.name] || (u.name === 'Giant' ? c.mosaics.foundry.name : u.noTrain ? 'Zephari' : 'Start');
   return `| **${u.name}** | ${u.cost || '–'} | ${u.hp || 'cargo'} | ${u.atk} | ${u.def} | ${u.mv} | ${u.rng} | ${(u.skills || []).join(', ') || '–'} | ${from} |`;
 });
 fs.writeFileSync(path.join(root, 'docs/Units.md'), `# Units
@@ -59,4 +60,13 @@ ${[...skills].map(s => `| ${s} | ${c.skills[s]} |`).join('\n')}
 Damage scales with the attacker's attack against the defender's defence, and both sides fight weaker as they lose
 health. The exact formula is in the [modding reference](Modding.md#combat-formula).
 `);
-console.log('wrote docs/Tribes.md and docs/Units.md');
+// The lists of mosaics and seasons in How to play are rewritten in place
+const word = w => ({ road: 'road', city: 'city', anytemple: 'temple' }[w] || (c.buildings[w] || c.terrains[w]).name.toLowerCase());
+const draw = grid => grid.map(row => row.split(/\s+/).map(word).join(', ')).join(' / ');
+const how = path.join(root, 'docs/How-to-play.md');
+let text = fs.readFileSync(how, 'utf8');
+const table = Object.values(c.mosaics).map(m => `| **${m.name}** | ${draw(m.grids[0])} | ${m.desc} |`).join('\n');
+text = text.replace(/(\| Mosaic \|[^\n]*\n\|---\|---\|---\|\n)(?:<!-- mosaics -->|(?:\|[^\n]*\n?)+)\n*/, (_, head) => head + table + '\n\n');
+text = text.replace(/<!-- seasons -->|- \*\*Spring:\*\*(?:[^\n]*\n)(?:- \*\*[^\n]*(?:\n|$))*\n*/, () => c.seasons.map(q => `- **${q.name}:** ${q.desc}`).join('\n') + '\n\n');
+fs.writeFileSync(how, text);
+console.log('wrote docs/Tribes.md and docs/Units.md, and the lists in docs/How-to-play.md');

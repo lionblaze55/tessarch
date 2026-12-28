@@ -43,7 +43,7 @@
   function showHost(opts) {
     if (!UI.setup.seats || UI.setup.seats.some(s => !T.db.tribes[s.tribe])) UI.setup.seats = UI.defaultSeats();
     const seats = UI.setup.seats.map((s, i) => ({ kind: i === 0 ? 'host' : i === 1 ? 'open' : 'ai', tribe: s.tribe, name: i === 0 ? (netState.name || T.db.tribes[s.tribe].name) : '' }));
-    const settings = { seats, map: UI.setup.map, size: UI.setup.size, mode: UI.setup.mode, difficulty: UI.setup.difficulty, save: null };
+    const settings = { seats, map: UI.setup.map, size: UI.setup.size, mode: UI.setup.mode, seasons: UI.setup.seasons, difficulty: UI.setup.difficulty, save: null };
     const L = G.hostLobby(settings);
     const body = h('div.stack', {});
     // Online codes are longer, because everyone using the public matchmaking server shares them
@@ -213,6 +213,12 @@
           h('div.who', {}, h('b', {}, s.name || (T.db.tribes[s.tribe] || {}).name || 'Modded tribe'), h('span.small', {}, i === lob.you ? 'You' : s.kind === 'host' ? 'Host' : s.kind === 'guest' ? 'Connected' : s.kind === 'open' ? 'Waiting' : 'Computer')))))));
     };
     G.ui.netStatus = render;
+    // The host said no: the game is full, already going, or on another version
+    G.ui.netFull = text => {
+      G.ui.netStatus = () => {};
+      net.host.onclose = null; net.close(); G.net = null;
+      body.replaceChildren(h('div.msg.err', {}, text), btn('Back', showMulti, 'wide'));
+    };
     render();
     show(screen('Waiting for the host', () => { net.close(); G.net = null; showMulti(); }, body));
   }
@@ -225,7 +231,6 @@
     const out = h('div.stack', {});
     const go = conn => {
       const net = G.guestConnect(conn, netState.name || 'Guest', netState.tribe);
-      G.ui.netFull = text => { msg.replaceChildren(h('div.msg.err', {}, text)); };
       guestLobby(net);
     };
     const codeEl = h('input', { type: 'text', id: 'room-code', maxLength: 8, placeholder: 'Room code', value: presetRoom || '', autocapitalize: 'characters', 'aria-label': 'Room code', style: 'text-transform:uppercase;letter-spacing:.14em' });

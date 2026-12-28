@@ -9,6 +9,7 @@ const SUITES = {
   rules: 'Rules that were once broken, each on a small map (no browser)',
   fuzz: 'Random legal moves, checking the game after each one (no browser)',
   play: 'Art gallery and the path a player takes through a game',
+  daily: 'The daily map: same day, same game; results, links and bad links',
   tutorial: 'The tutorial, played by following the coach, and the ways to skip it',
   feel: 'Sound levels and animation',
   editor: 'Map editor on a phone-size screen',

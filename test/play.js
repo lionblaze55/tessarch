@@ -1,4 +1,4 @@
-// Art gallery plus the human path through research, harvest, level-up rewards, training and game over.
+// Art gallery plus the human path through research, harvest, a mosaic, the calendar, training and game over.
 const { chromium } = require('playwright');
 const path = require('path');
 const out = process.argv[2] || require('path').join(__dirname, '../dist/test-shots');
@@ -49,7 +49,7 @@ const out = process.argv[2] || require('path').join(__dirname, '../dist/test-sho
   await q.locator('.tech.have').first().waitFor();
   await q.locator('.tech', { hasText: 'Hunting' }).first().click();
   await q.screenshot({ path: out + '/techdetail.png' });
-  await q.getByRole('button', { name: /^Research for/ }).click();
+  await q.getByRole('button', { name: /^Research/ }).click();
   await q.waitForTimeout(150);
   log.push(['researched', await q.evaluate(() => !!T.Game.S.players[0].techs.hunting)]);
   await q.getByRole('button', { name: 'Close' }).click().catch(() => {});
@@ -68,12 +68,32 @@ const out = process.argv[2] || require('path').join(__dirname, '../dist/test-sho
   log.push(['harvest added population', pop === 1]);
   await q.evaluate(() => { const S = T.Game.S; const c = T.citiesOf(S, 0)[0]; const q2 = S.tiles.find(t => t.o === c.id && !t.city && !t.u && !t.b); q2.t = 'forest'; q2.r = 'game'; c.pop = c.level; T.Game.submit({ k: 'act', x: q2.x, y: q2.y, id: 'hunt' }); T.UI.refresh(); });
   await q.waitForTimeout(1600);
-  const rewardShown = await q.locator('.sheet.reward').count();
-  await q.screenshot({ path: out + '/reward.png' });
-  log.push(['level up shows reward', rewardShown === 1]);
-  await q.locator('.sheet.reward .btn').first().click();
-  await q.waitForTimeout(150);
-  log.push(['reward chosen', await q.evaluate(() => T.citiesOf(T.Game.S, 0)[0].income === 1)]);
+  log.push(['level up needs no dialog', await q.locator('.sheet').count() === 0 && await q.evaluate(() => T.citiesOf(T.Game.S, 0)[0].level === 2)]);
+  // A mosaic: one farm stands, and the panel points out that the next one finishes a granary
+  await q.evaluate(() => {
+    const S = T.Game.S, c = T.citiesOf(S, 0)[0]; S.players[0].techs.farming = true;
+    const [a, b2] = [T.tile(S, c.x - 1, c.y - 1), T.tile(S, c.x, c.y - 1)];
+    for (const t of [a, b2]) { t.t = 'field'; t.r = null; t.b = null; t.o = c.id; if (t.u) { delete S.units[t.u]; t.u = null; } }
+    a.b = 'farm'; b2.r = 'crop'; T.UI.onTap(b2.x, b2.y);
+  });
+  const farm = q.locator('.chip', { hasText: 'Build farm' });
+  log.push(['the last piece is pointed out', (await farm.innerText()).includes('Completes Granary')]);
+  await farm.click();
+  await q.waitForTimeout(900);
+  await q.screenshot({ path: out + '/mosaic.png' });
+  log.push(['mosaic built', await q.evaluate(() => !!T.citiesOf(T.Game.S, 0)[0].mosaics.granary)]);
+  // The list of mosaics, and showing where one would go
+  await q.evaluate(() => { const c = T.citiesOf(T.Game.S, 0)[0]; for (const k of ['forestry', 'roads']) T.Game.S.players[0].techs[k] = true; T.UI.onTap(0, 0); T.UI.refresh(); T.UI.onTap(c.x, c.y); if (!document.querySelector('.chip')) T.UI.onTap(c.x, c.y); if (T.unitAt(T.Game.S, c.x, c.y)) T.UI.onTap(c.x, c.y); });
+  await q.locator('.chip', { hasText: 'Mosaics' }).click();
+  await q.waitForTimeout(400);
+  await q.screenshot({ path: out + '/mosaics.png' });
+  log.push(['all mosaics are listed, the built one first', await q.locator('.item.mosaic').count() === await q.evaluate(() => T.db.mosaicIds.length) && (await q.locator('.item.mosaic').first().innerText()).includes('Built')]);
+  await q.locator('.item.mosaic .btn.gold').first().click();
+  log.push(['Show marks the place on the map', await q.locator('.sheet').count() === 0 && await q.evaluate(() => T.Render.plan.cells.length > 1)]);
+  // The calendar
+  await q.locator('.stat.season').click();
+  log.push(['calendar lists the seasons', (await q.locator('.sheet').innerText()).includes('Winter') && await q.locator('.item.now').count() === 1]);
+  await q.locator('.sheet [aria-label="Close"]').click();
   // Train in the city after moving the first unit off
   await q.evaluate(() => { const S = T.Game.S; const u = T.unitsOf(S, 0)[0]; const r = T.reach(S, u); const k = Object.keys(r)[0]; T.Game.submit({ k: 'move', u: u.id, x: r[k].x, y: r[k].y }); T.UI.refresh(); const c = T.citiesOf(S, 0)[0]; T.UI.onTap(c.x, c.y); });
   await q.waitForTimeout(200);

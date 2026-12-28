@@ -42,6 +42,13 @@
       players: [{ tribe: 'solmere', kind: 'human' }, { tribe: 'karrow', kind: 'ai', difficulty: 'easy' }],
     });
     S.tutorial = { step: 0 };
+    // For the lesson on mosaics: a farm beside the crop, and what it takes to build a second one.
+    // The seasons wait until the lessons are over.
+    const crop = S.tiles.find(t => t.r === 'crop' && t.o === T.citiesOf(S, ME)[0].id);
+    T.tile(S, crop.x + 1, crop.y).b = 'farm';
+    S.players[ME].techs.farming = true;
+    S.players[ME].stars += T.db.actions.farm.cost;
+    S.seasons = false;
     F.setPref('seenTutorial', true);
     G.start(S, [], { fresh: true });
     UI.enterGame();
@@ -108,19 +115,24 @@
       show: S => {
         const c = cities(S)[0], gather = T.db.actions[fruitAction()];
         const fruit = S.tiles.find(t => t.r === 'fruit' && t.o === c.id);
-        if (!fruit) return endTurn('Tap End turn to collect more stars.');
-        if (S.players[ME].stars < gather.cost) return endTurn('Gathering costs stars and you have run out. Tap End turn to collect more.');
-        if (selectedTile(fruit)) return { text: `Tap ${gather.name}. It costs ${gather.cost} stars and adds ${gather.pop} to the city's growth.`, el: chipNamed(gather.name) };
+        if (!fruit) return endTurn('Tap End turn to collect more tesserae.');
+        if (S.players[ME].stars < gather.cost) return endTurn('Gathering costs tesserae, the coloured stones at the top left, and you have run out. Tap End turn to collect more.');
+        if (selectedTile(fruit)) return { text: `Tap ${gather.name}. It costs ${gather.cost} tesserae, the coloured stones you spend, and adds ${gather.pop} to the city's growth.`, el: chipNamed(gather.name) };
         return { text: c.pop ? 'One more and the city gains a level. Tap the other fruit.' : 'Now make the city grow. The gold line is your border. Tap the wild fruit inside it.', tile: fruit };
       },
     },
     {
-      done: S => !cities(S).some(c => c.pending.length),
-      show: () => ({ text: 'Your city reached level 2, so it earns more stars and you choose a reward. Guildhall pays you every turn. Survey uncovers more of the map. Either is fine.', sheet: '.reward' }),
+      done: S => { const c = cities(S)[0]; return !!c.earned.granary || !cropBy(S, c); },
+      show: S => {
+        const crop = cropBy(S, cities(S)[0]), farm = T.db.actions.farm;
+        if (S.players[ME].stars < farm.cost) return endTurn(`Level 2, so the city earns more. Next is a farm for ${farm.cost} tesserae. Tap End turn to collect them.`);
+        if (selectedTile(crop)) return { text: 'Tap Build farm. Two farms side by side make a Granary, and the city grows at once.', el: chipNamed(farm.name) };
+        return { text: 'Level 2! Now for a mosaic. Buildings that form a pattern around a city give it a bonus. There is one farm already, so tap the crop beside it.', tile: crop };
+      },
     },
     {
       done: S => S.turn > 0,
-      show: () => endTurn('That is all your stars and moves for now. Tap End turn. Your cities pay you at the start of every turn.'),
+      show: () => endTurn('Your first mosaic, edged in gold. The bonus lasts while the pattern stands, so guard it. That is all for now. Tap End turn, and your cities pay you.'),
     },
     {
       done: S => units(S).length >= 2 || cities(S).length >= 2,
@@ -128,9 +140,9 @@
         const c = cities(S)[0], u = T.unitAt(S, c.x, c.y);
         if (u && canMove(S, u)) return { text: 'A city can only train a unit while nobody is standing in it. Move your warrior out first.', tile: selectedUnit(S) === u ? stepTo(S, u, village(S)) : u };
         if (u) return endTurn('A city can only train a unit while nobody is standing in it. Tap End turn, then move your warrior out.');
-        if (S.players[ME].stars < T.unitDef(S, ME, 'warrior').cost) return endTurn('You need 2 stars to train a warrior. Tap End turn to collect more.');
-        if (selectedTile(c)) return { text: 'Tap Warrior to train one for 2 stars. It can move from next turn.', el: chipNamed('Warrior') };
-        return { text: 'You have stars again. Tap your city to train a second warrior, so home is not left empty.', tile: c };
+        if (S.players[ME].stars < T.unitDef(S, ME, 'warrior').cost) return endTurn('You need 2 tesserae to train a warrior. Tap End turn to collect more.');
+        if (selectedTile(c)) return { text: 'Tap Warrior to train one for 2 tesserae. It can move from next turn.', el: chipNamed('Warrior') };
+        return { text: 'You have tesserae again. Tap your city to train a second warrior, so home is not left empty.', tile: c };
       },
     },
     {
@@ -148,10 +160,10 @@
       },
     },
     {
-      done: S => Object.keys(S.players[ME].techs).length >= 2,
+      done: S => Object.keys(S.players[ME].techs).length >= 3, // it starts with two
       show: S => {
         const short = T.techCost(S, ME, 'hunting') - S.players[ME].stars;
-        if (short > 0) return endTurn(`Two cities! Next comes technology. You need ${short} more star${short > 1 ? 's' : ''} for it, so tap End turn.`);
+        if (short > 0) return endTurn(`Two cities! Next comes technology. You need ${short} more tessera${short > 1 ? 'e' : ''} for it, so tap End turn.`);
         if ($('.sheet.techinfo')) return { text: 'Each card lists what it unlocks. Tap Research.', sheet: '.techinfo', el: $('.sheet.techinfo .btn.gold') };
         if ($('.sheet.techs')) return { text: 'Gold outlines are the ones you can afford. Your new city has wild game beside it, so Hunting is a good pick. Tap it.', sheet: '.techs', el: $('.sheet.techs [data-tech="hunting"]') };
         return { text: 'Technology unlocks new units, harvests and buildings. Tap the technology button.', el: button('Technology') };
@@ -162,7 +174,7 @@
       done: S => { const q = S.tutorial; if (q.turn === undefined) q.turn = S.turn; return S.turn > q.turn; },
       show: () => ($('.sheet.techs')
         ? { text: 'Hunting is known now. Close this screen to go back to the map.', sheet: '.techs', el: $('.sheet.techs [aria-label="Close"]') }
-        : endTurn('Good. You can hunt the game beside your new city when you have the stars. Tap End turn. You are about to have company.')),
+        : endTurn('Good. You can hunt the game beside your new city when you have the tesserae. Tap End turn. You are about to have company.')),
     },
     {
       done: S => {
@@ -184,6 +196,7 @@
       },
     },
   ];
+  const cropBy = (S, c) => S.tiles.find(t => t.r === 'crop' && t.o === c.id);
   const fruitAction = () => Object.keys(T.db.actions).find(k => T.db.actions[k].need && T.db.actions[k].need.resource === 'fruit');
 
   // ---------- The coach ----------
@@ -238,7 +251,7 @@
     }
   }
 
-  function end() { delete G.S.tutorial; clear(); pointed = -1; G.autosave(); UI.refresh(); }
+  function end() { delete G.S.tutorial; G.S.seasons = true; clear(); pointed = -1; G.autosave(); UI.refresh(); }
   async function toNewGame() { await G.leave(); UI.hideHud(); await UI.showMenu(); UI.showNewGame(); }
 
   function skip() {
@@ -259,7 +272,9 @@
       h('h3', {}, 'You know the basics'),
       h('p', {}, 'A few things to try next:'),
       h('ul.plain', {},
-        h('li', {}, 'Tap forests, crops and mountains inside your borders to see what you could build there.'),
+        h('li', {}, 'Tap your city, then Mosaics, to see every pattern and where it would fit.'),
+        h('li', {}, 'Watch the season at the top of the screen. In winter the shallows freeze and armies walk across.'),
+        h('li', {}, 'Every tribe has a power of its own. As Solmere, the fruit you gather grows back.'),
         h('li', {}, 'Leave a unit in cities near an enemy. An empty city can be captured.'),
         h('li', {}, 'A hurt unit that stays put can Recover, and heals faster inside your border.'),
         h('li', {}, 'To win, capture every rival city. There is also a mode for the highest score in 30 turns.')),

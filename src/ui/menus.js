@@ -37,7 +37,8 @@
         // Offered up front until someone has played, skipped it or gone straight to a game. After that it is under How to play.
         fresh ? btn('Play the tutorial', () => T.Tutorial.start(), 'gold span') : null,
         btn('New game', showNewGame, (latest || fresh ? '' : 'gold ') + 'span'),
-        btn('Multiplayer', UI.showMulti, 'span'),
+        btn('Daily map', () => T.Daily.open()),
+        btn('Multiplayer', UI.showMulti),
         btn('Saved games', showSaves),
         btn('Map editor', () => T.Editor.showList()),
         btn('Mods', UI.showMods),
@@ -61,7 +62,7 @@
 
   // ---------- New game setup ----------
   const setup = {
-    seats: null, map: 'continents', size: 14, mode: 'conquest', difficulty: 'normal',
+    seats: null, map: 'continents', size: 14, mode: 'conquest', difficulty: 'normal', seasons: true,
   };
   const DIFF = { easy: 'Easy', normal: 'Normal', hard: 'Hard', crazy: 'Crazy' };
   const SIZES = { 11: 'Tiny, 11 × 11', 14: 'Small, 14 × 14', 16: 'Normal, 16 × 16', 18: 'Large, 18 × 18', 20: 'Huge, 20 × 20', 30: 'Massive, 30 × 30' };
@@ -150,7 +151,10 @@
         T.Editor.isCustom(st.map) ? null : h('label.field', {}, 'Size', h('select', { id: 'set-size', on: { change: e => { st.size = +e.target.value; } } }, Object.entries(SIZES).map(([k, v]) => h('option', { value: k, selected: +k === st.size }, v)))),
         h('label.field', {}, 'Goal', h('select', { id: 'set-mode', on: { change: e => { st.mode = e.target.value; } } },
           h('option', { value: 'conquest', selected: st.mode === 'conquest' }, 'Conquest'),
-          h('option', { value: 'renown', selected: st.mode === 'renown' }, 'Renown')))),
+          h('option', { value: 'renown', selected: st.mode === 'renown' }, 'Renown'))),
+        (T.db.seasons || []).length ? h('label.field', {}, 'Seasons', h('select', { id: 'set-seasons', on: { change: e => { st.seasons = e.target.value === 'on'; } } },
+          h('option', { value: 'on', selected: st.seasons !== false }, 'On'),
+          h('option', { value: 'off', selected: st.seasons === false }, 'Off'))) : null),
       T.Editor.isCustom(st.map) ? h('p.small', {}, `This hand-made map holds up to ${maxSeats(st)} tribes. Spare start positions become villages.`) : null,
       h('p.small', {}, `Conquest: be the last tribe standing. Renown: have the top score after ${T.db.rules.renownTurns} turns.`));
   }
@@ -195,7 +199,7 @@
     try { layout = await layoutFor(setup, seats.length); } catch (e) { toast(e.message); return; }
     const S = T.newGame({
       layout,
-      size: Math.max(setup.size, seats.length > 10 ? 20 : setup.size), map: setup.map, mode: setup.mode, seed: (Math.random() * 2 ** 31) | 0, difficulty: setup.difficulty,
+      size: Math.max(setup.size, seats.length > 10 ? 20 : setup.size), map: setup.map, mode: setup.mode, seasons: setup.seasons, seed: (Math.random() * 2 ** 31) | 0, difficulty: setup.difficulty,
       players: seats.map(s => ({ tribe: s.tribe, kind: s.kind === 'human' ? 'human' : 'ai', difficulty: s.kind.includes(':') ? s.kind.split(':')[1] : setup.difficulty })),
     });
     G.net = null;

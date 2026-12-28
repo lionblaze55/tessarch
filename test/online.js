@@ -47,6 +47,15 @@ const out = process.argv[2] || path.join(__dirname, '../dist/test-shots');
     await click(guest, 'Join room');
     await host.getByText('1 player connected.').waitFor({ timeout: 20000 });
     check('guest joined with the code', true);
+    // Someone on another version is told so, and doesn't take a seat
+    {
+      const old = await open('#room=' + code);
+      await old.evaluate(() => { T.VERSION = '1.3.1'; });
+      await click(old, 'Join room');
+      await old.locator('.msg.err').waitFor({ timeout: 15000 });
+      check('another version: refused with a reason', (await old.locator('.msg.err').textContent()).includes('same version'), await old.locator('.msg.err').textContent());
+      await old.context().close();
+    }
     await click(host, 'Start game');
     await guest.waitForSelector('#hud', { timeout: 20000 });
     check('guest got the game', await same(host, guest));
@@ -54,10 +63,10 @@ const out = process.argv[2] || path.join(__dirname, '../dist/test-shots');
     await host.waitForTimeout(800);
     check('in step after a turn', await same(host, guest));
 
-    // A guest chooses their own city rewards. The same city is set up in both copies of the game.
+    // A mod can add city rewards, and a guest chooses their own. The same city is set up in both copies of the game.
     const gs = await guest.evaluate(() => T.Game.net.seat);
     await guest.waitForFunction(() => T.Game.myTurn(), null, { timeout: 20000 });
-    for (const p of [host, guest]) await p.evaluate(s => { const S = T.Game.S, c = T.citiesOf(S, s)[0]; c.pop = c.level; const t = S.tiles.find(q => q.o === c.id && !q.city && !q.u && !q.b); t.t = 'field'; t.r = 'fruit'; S.players[s].techs.cultivation = true; S.players[s].stars = 20; window.fruit = { x: t.x, y: t.y }; }, gs);
+    for (const p of [host, guest]) await p.evaluate(s => { T.db.rewards = [{ level: 2, repeat: true, options: [{ id: 'hall', name: 'Hall', desc: '+1', effect: { income: 1 } }, { id: 'look', name: 'Look', desc: 'Map', effect: { survey: true } }] }]; const S = T.Game.S, c = T.citiesOf(S, s)[0]; c.pop = c.level; const t = S.tiles.find(q => q.o === c.id && !q.city && !q.u && !q.b); t.t = 'field'; t.r = 'fruit'; S.players[s].techs.cultivation = true; S.players[s].stars = 20; window.fruit = { x: t.x, y: t.y }; }, gs);
     await guest.evaluate(() => T.Game.submit({ k: 'act', ...window.fruit, id: 'gather' }));
     await guest.locator('.sheet.reward').waitFor({ timeout: 8000 });
     await guest.locator('.sheet.reward .btn').nth(1).click();

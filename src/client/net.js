@@ -134,10 +134,11 @@
   // The address that opens the game straight into a room. The app and the single-file game have
   // no address of their own to share, so they point at the website's copy.
   const PLAY_URL = 'https://lionblaze55.github.io/tessarch/play/';
-  N.roomLink = function (code) {
+  N.playLink = function (hash) {
     const here = /^https?:$/.test(location.protocol) && !sigServer.local && !(globalThis.claude && globalThis.claude.use);
-    return (here ? location.href.split('#')[0] : PLAY_URL) + '#room=' + code;
+    return (here ? location.href.split('#')[0] : PLAY_URL) + hash;
   };
+  N.roomLink = code => N.playLink('#room=' + code);
 
   // One web socket to the PeerJS server, under the id other peers reach us by.
   // h: { open(), msg(m), err(text), lost() }

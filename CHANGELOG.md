@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.0.0
+
+The biggest update so far. Online games need everyone on 2.0, and the room now says so when versions differ.
+
+- Mosaics. Certain patterns of buildings around a city give it a bonus: income, growth, walls, veterans, even a giant.
+  They replace the choice of rewards when a city levels up. Tap a city, then Mosaics, to see all eleven, how close you
+  are and where each would fit. An enemy can stand on a building and pillage it, which breaks the pattern.
+- Seasons, four turns each. Spring floods the fields by the water, summer lets units see further, autumn harvests give
+  double growth and winter freezes the shallows so armies can walk across. The calendar is at the top of the screen, and
+  you can turn seasons off when you set up a game.
+- Every tribe now breaks one rule:
+  - Solmere's fruit grows back.
+  - Karrow's units tunnel between cities and mountains.
+  - Naiori build floating cities.
+  - Brannoch hide in the forest.
+  - Zephari pack up a city and move it.
+  - Vorn earn from battles instead of from cities.
+  - Ophira copy technologies from tribes they have met.
+  - Frostmark freeze the water beside them.
+  - Ixara grow jungle that catches anyone who walks in.
+- A new look. The land is made of small stones, unexplored tiles are blank slabs that flip over, finished mosaics are
+  edged in gold and the colours follow the seasons. Stars are now tesserae.
+- A daily map: the same one for everyone, 20 turns, highest score. Share your result as a link and a friend can try to
+  beat it.
+- Cities get a wider border at level 3.
+- The tutorial has a lesson on mosaics.
+- For modders: `mosaics`, `seasons` and the rules behind all nine tribe powers can be used in mods. Mods made for earlier
+  versions still work.
+- Joining a room that is full or already playing now tells you why. Before, the screen just kept waiting.
+- Saves from earlier versions still open. They carry on without seasons.
+
 ## 1.3.1
 
 Fixed

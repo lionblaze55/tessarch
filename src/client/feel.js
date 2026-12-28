@@ -172,6 +172,16 @@
     promote(p) { [0, 4, 7, 12, 16].forEach((s, i) => O({ f: mid(79 + s), d: 0.3, v: 0.07, t: i * 0.045, fm: 3, fmDepth: 0.6, wet: 0.4 }, p)); },
     ruin(p) { [0, 3, 7, 10].forEach((s, i) => O({ f: mid(62 + s), d: 0.9, v: 0.07, t: i * 0.12, a: 0.05, wet: 0.8 }, p)); },
     reveal(p) { N({ f: 900, f2: 2600, d: 0.4, v: 0.1, a: 0.1, q: 0.6, wet: 0.5 }, p); },
+    // Stones clicking into place, then a warm chord
+    mosaic(p, n) {
+      for (let i = 0; i < (n || 3); i++) { N({ f: 2600 + i * 300, q: 3, d: 0.04, v: 0.5, t: i * 0.13 }, p); O({ f: 900 + i * 150, d: 0.07, v: 0.16, t: i * 0.13 }, p); }
+      [0, 4, 7, 11, 14].forEach((s, i) => O({ f: mid(67 + s), d: 1.3, v: 0.075, t: (n || 3) * 0.13 + i * 0.06, fm: 2.01, fmDepth: 0.7, wet: 0.6 }, p));
+    },
+    shatter(p) { for (let i = 0; i < 7; i++) N({ f: 1800 + Math.random() * 3000, q: 5, d: 0.05, v: 0.4, t: i * 0.045 }, p); SFX.crumble(later(p, 0.05)); },
+    season(p, id) {
+      N({ f: 500, f2: id === 'winter' ? 3200 : 1500, d: 1.2, v: 0.14, a: 0.4, q: 0.7, wet: 0.5 }, p);
+      ({ spring: [72, 76, 79, 84], summer: [67, 72, 76, 79], autumn: [69, 72, 76, 74], winter: [76, 83, 79, 88] }[id] || [67, 72, 79]).forEach((n, i) => O({ f: mid(n), d: 0.9, v: 0.06, t: i * 0.14, fm: 3.5, fmDepth: 0.6, wet: 0.7 }, p));
+    },
     connect(p) { O({ f: mid(79), d: 0.25, v: 0.08, fm: 2, fmDepth: 0.5 }, p); O({ f: mid(84), d: 0.4, v: 0.08, t: 0.1, fm: 2, fmDepth: 0.5, wet: 0.4 }, p); },
     reward(p) { SFX.coin(p); SFX.levelup(Object.assign({}, p, { vol: (p.vol === undefined ? 1 : p.vol) * 0.6 })); },
     task(p) { SFX.horn(p, [60, 64, 67, 72], 0.12); },
@@ -311,6 +321,11 @@
             R.addFx({ kind: naval ? 'ripple' : 'dust', x, y, delay: at - 30, d: naval ? 650 : 450 });
             F.sfx(naval ? 'row' : mount ? 'hoof' : 'step', F.at(x, y, { t: ms(at) - 0.03 }));
           }
+          if (e.caught || e.tunnel) {
+            const [x, y] = e.path[e.path.length - 1];
+            if (e.tunnel) { R.addFx({ kind: 'smoke', x, y, delay: delay + d - 80, d: 700 }); F.sfx('crumble', F.at(x, y, { t: ms(delay + d) - 0.1, vol: 0.6 })); }
+            else if (mine(u.o)) R.addFx({ kind: 'num', x, y, text: 'Tangled', size: 13, color: '#bfe9ff', delay: delay + d, d: 1000 });
+          }
           if (e.morph) {
             const [x, y] = e.path[e.path.length - 1];
             F.sfx(e.morph === 'embark' ? 'splash' : 'step', F.at(x, y, { t: ms(delay + d) }));
@@ -383,7 +398,7 @@
           R.tilePop(T.idx(S, e.x, e.y), e.fresh ? 'grow' : 'bounce');
           R.addFx({ kind: 'ring', x: e.x, y: e.y, color: col(e.o), d: 750 });
           R.addFx({ kind: 'confetti', x: e.x, y: e.y, colors: [col(e.o), '#ffd76a', '#ffffff'], d: 1300 });
-          R.addFx({ kind: 'num', x: e.x, y: e.y, text: e.fresh ? 'New city' : 'Captured', size: 15, color: '#ffe28a', d: 1300, lift: 20 });
+          R.addFx({ kind: 'num', x: e.x, y: e.y, text: e.how === 'settle' ? 'Settled' : e.how === 'float' ? 'Floating city' : e.fresh ? 'New city' : 'Captured', size: 15, color: '#ffe28a', d: 1300, lift: 20 });
           F.sfx('capture', F.at(e.x, e.y));
           R.shake(3, 200, 0);
           if (mine(e.o)) F.buzz([20, 40, 60]);
@@ -417,22 +432,80 @@
           const snd = ACT_SOUND[e.id] || (def.building ? ['build'] : def.road ? ['gravel'] : ['select']);
           F.sfx(snd[0], Object.assign({}, p, { args: snd.slice(1) }));
           if (def.stars) {
-            R.addFx({ kind: 'num', x: e.x, y: e.y, text: '+' + def.stars + ' ★', color: '#ffd76a', delay: 200, d: 1100 });
+            R.addFx({ kind: 'num', x: e.x, y: e.y, text: '+' + def.stars, tess: true, color: '#ffd76a', delay: 200, d: 1100 });
             F.sfx('coin', later(p, 0.25)); F.sfx('coin', later(p, 0.38));
           }
-          if (def.pop && t.o && S.cities[t.o]) {
+          if (e.pop && t.o && S.cities[t.o]) {
             const c = S.cities[t.o];
-            for (let k = 0; k < def.pop; k++) {
+            for (let k = 0; k < e.pop; k++) {
               const at = 180 + k * 110;
               R.addFx({ kind: 'popfly', x: e.x, y: e.y, tx: c.x, ty: c.y, delay: at, d: 520 });
               F.sfx('pop', F.at(c.x, c.y, { t: ms(at + 520), args: [k], force: true }));
             }
-            popArrive = 180 + (def.pop - 1) * 110 + 560;
+            popArrive = 180 + (e.pop - 1) * 110 + 560;
           }
           if (mine(e.p)) F.buzz(10);
           dur = Math.max(dur, popArrive || 550);
           break;
         }
+        case 'mosaic': {
+          if (!seen(e.x, e.y)) break;
+          vis++;
+          const m = T.db.mosaics[e.id], start = popArrive || 0, n = S.size;
+          e.cells.forEach((i, k) => {
+            const x = i % n, y = Math.floor(i / n), at = start + k * 130;
+            if (!seen(x, y)) return;
+            R.addFx({ kind: 'inlay', x, y, color: m.color || '#ffc83d', delay: at, d: 1200 });
+            R.addFx({ kind: 'sparkle', x, y, color: '#fff3c9', delay: at + 120, d: 900 });
+            if (S.tiles[i].b || S.tiles[i].city) R.tilePop(i, 'bounce', at);
+          });
+          const end = start + e.cells.length * 130;
+          R.addFx({ kind: 'num', x: e.x, y: e.y, text: m.name, size: 17, color: '#ffe28a', delay: end, d: 1700, lift: 26 });
+          F.sfx('mosaic', F.at(e.x, e.y, { t: ms(start), args: [e.cells.length], force: true }));
+          if (mine(e.o)) { F.buzz([12, 60, 12, 60, 40], start); setTimeout(() => G.ui.mosaic(e), end); }
+          dur = Math.max(dur, end + 700);
+          break;
+        }
+        case 'mosaicbroken':
+          if (!seen(e.x, e.y)) break;
+          R.addFx({ kind: 'shards', x: e.x, y: e.y, color: T.db.mosaics[e.id].color || '#ffc83d', delay: atk ? lastHit : 0, d: 900 });
+          F.sfx('shatter', F.at(e.x, e.y));
+          if (mine(e.o)) { F.buzz([30, 40, 30]); G.ui.toast(`${T.db.mosaics[e.id].name} at ${(S.cities[e.city] || {}).name || 'your city'} is broken. Put the missing piece back to get it working again.`); }
+          break;
+        case 'pillage':
+          if (!seen(e.x, e.y)) break;
+          vis++;
+          R.addFx({ kind: 'shards', x: e.x, y: e.y, color: '#a8744a', d: 800 });
+          R.addFx({ kind: 'smoke', x: e.x, y: e.y, d: 900 });
+          R.addFx({ kind: 'num', x: e.x, y: e.y, text: '+' + e.n, tess: true, color: '#ffd76a', delay: 200, d: 1100 });
+          F.sfx('shatter', F.at(e.x, e.y));
+          R.shake(4, 240, 0);
+          if (mine(e.from)) { F.buzz([30, 40, 30]); G.ui.toast(`${S.players[e.o].name} pillaged your ${T.db.buildings[e.b].name.toLowerCase()}.`); }
+          dur = Math.max(dur, 700);
+          break;
+        case 'loot':
+          if (e.o !== viewer || !seen(e.x, e.y)) break;
+          R.addFx({ kind: 'num', x: e.x, y: e.y, text: '+' + e.n, tess: true, color: '#ffd76a', delay: atk ? lastHit + 300 : 500, d: 1200, lift: 14 });
+          F.sfx('coin', F.at(e.x, e.y, { t: 0.5 }));
+          break;
+        case 'pack':
+          if (!seen(e.x, e.y)) break;
+          vis++;
+          R.drop(e.unit);
+          R.addFx({ kind: 'dust', x: e.x, y: e.y, d: 700, big: true });
+          R.addFx({ kind: 'smoke', x: e.x, y: e.y, d: 700 });
+          F.sfx('crumble', F.at(e.x, e.y)); F.sfx('creak', F.at(e.x, e.y, { t: 0.3 }));
+          dur = Math.max(dur, 700);
+          break;
+        case 'afloat':
+          if (!seen(e.x, e.y)) break;
+          R.unitPop(e.u);
+          R.addFx({ kind: 'ripple', x: e.x, y: e.y, d: 900, big: true });
+          F.sfx('splash', F.at(e.x, e.y));
+          break;
+        case 'season':
+          F.sfx('season', { args: [e.id], force: true });
+          break;
         case 'spawn': {
           if (!seen(e.x, e.y)) break;
           R.drop(e.unit);
@@ -485,7 +558,7 @@
           break;
         }
         case 'tech':
-          if (mine(e.p)) { F.sfx('tech'); F.buzz([10, 30, 10]); if (G.ui.techBanner) G.ui.techBanner(e.id); }
+          if (mine(e.p)) { F.sfx('tech'); F.buzz([10, 30, 10]); if (G.ui.techBanner) G.ui.techBanner(e.id, e.from); }
           break;
         case 'task':
           if (e.p === viewer) { F.sfx('task'); G.ui.toast(`Task complete: ${T.db.tasks[e.id].name}. You can raise a monument.`); }

@@ -49,6 +49,6 @@ the others enter it. The relay also runs on an Android phone in Termux.
 
 - The host's phone holds the game. Keep its screen on.
 - If someone drops out, the computer plays for them until they rejoin under the same name.
-- Everyone needs the same version and the same mods. The host's mods are sent to guests when they join.
+- Everyone needs the same version of the game; the room tells you when they differ. Everyone also needs the same mods. The host's mods are sent to guests when they join.
 - Any player can export the game to a file from the game menu, so it can be continued later or on another phone.
 - Guest and public Wi-Fi often stops phones from seeing each other. A phone's hotspot works well when that happens.

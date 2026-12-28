@@ -110,10 +110,10 @@ const URL = 'file://' + path.join(__dirname, '../dist/index.html');
   check('about: links to the website, the source and Ko-fi', await web.locator('.sheet a[href="https://ko-fi.com/lionblaze55"]').count() === 1 && await web.locator('.sheet a[href="https://github.com/lionblaze55/tessarch"]').count() === 1);
   await web.context().close();
 
-  // ---- Rewards and being wiped out
+  // ---- Rewards, which only mods have now, and being wiped out
   const w1 = await open(400, 800);
   await start(w1);
-  await w1.evaluate(() => { const S = T.Game.S, c = T.citiesOf(S, 0)[0]; T.Feel.prefs.speed = 4; c.pop = 1; const t = S.tiles.find(q => q.o === c.id && !q.city && !q.u); t.t = 'field'; t.r = 'fruit'; S.players[0].techs.cultivation = true; T.Game.submit({ k: 'act', x: t.x, y: t.y, id: 'gather' }); });
+  await w1.evaluate(() => { T.db.rewards = [{ level: 2, repeat: true, options: [{ id: 'hall', name: 'Hall', desc: '+1', effect: { income: 1 } }, { id: 'look', name: 'Look', desc: 'Map', effect: { survey: true } }] }]; const S = T.Game.S, c = T.citiesOf(S, 0)[0]; T.Feel.prefs.speed = 4; c.pop = 1; const t = S.tiles.find(q => q.o === c.id && !q.city && !q.u); t.t = 'field'; t.r = 'fruit'; S.players[0].techs.cultivation = true; T.Game.submit({ k: 'act', x: t.x, y: t.y, id: 'gather' }); });
   await w1.getByRole('button', { name: 'End turn', exact: true }).click();
   check('reward: End turn asks for a waiting reward instead of choosing it', await w1.locator('.sheet.reward').count() === 1 && await w1.evaluate(() => T.Game.S.cur === 0 && T.Game.S.turn === 0));
   await w1.locator('.sheet.reward .btn').nth(1).click();

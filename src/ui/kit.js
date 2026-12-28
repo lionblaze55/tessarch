@@ -32,7 +32,17 @@
     back: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 3l3 3-4 4h12v4H10l4 4-3 3-9-9z"/></svg>',
   };
   const iconBtn = (name, click, label) => h('button.iconbtn', { type: 'button', click, html: ICON[name], 'aria-label': label, title: label });
-  const STAR = '★';
+  // The currency: four small stones set in a square. `price` puts it in front of an amount.
+  const tess = () => h('span.tess', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 20 20"><path d="M10 0L20 10 10 20 0 10z" fill="#0a2230"/><path d="M10 2l3.6 3.6L10 9.2 6.4 5.600z" fill="#ff7a5c"/><path d="M14.400 6.400L18 10l-3.600 3.600L10.800 10z" fill="#ffc83d"/><path d="M10 10.800l3.600 3.600L10 18l-3.600-3.600z" fill="#3fc1ad"/><path d="M5.600 6.400L9.200 10l-3.600 3.600L2 10z" fill="#f6ecd0"/></svg>' });
+  const price = n => [tess(), ' ' + n];
+  const SEASON = {
+    spring: '<svg viewBox="0 0 24 24"><g fill="#f6a9c8"><circle cx="12" cy="6.500" r="4.200"/><circle cx="17.500" cy="10.500" r="4.200"/><circle cx="15.400" cy="17" r="4.200"/><circle cx="8.600" cy="17" r="4.200"/><circle cx="6.500" cy="10.500" r="4.200"/></g><circle cx="12" cy="12.300" r="3" fill="#ffc83d"/></svg>',
+    summer: '<svg viewBox="0 0 24 24"><g stroke="#ffc83d" stroke-width="2.600" stroke-linecap="round"><path d="M12 1.800v2.600M12 19.600v2.600M1.800 12h2.600M19.600 12h2.600M4.800 4.800l1.800 1.800M17.400 17.400l1.800 1.800M19.200 4.800l-1.800 1.800M6.600 17.400l-1.800 1.800"/></g><circle cx="12" cy="12" r="5" fill="#ffc83d"/></svg>',
+    autumn: '<svg viewBox="0 0 24 24"><path d="M20.500 3C10 3 4 8 4 14.500c0 1.800.5 3.200 1.300 4.300C8 14 11.500 10.800 16 9c-4 2.800-7 6-9 11.200l1.300.5C16 22.500 21.500 15 20.500 3z" fill="#f08a3c"/></svg>',
+    winter: '<svg viewBox="0 0 24 24"><g stroke="#d8f1ff" stroke-width="2.200" stroke-linecap="round" fill="none"><path d="M12 2v20M3.300 7l17.400 10M20.700 7L3.300 17M9 3.500l3 3 3-3M9 20.500l3-3 3 3M2.900 10.500l4-1-1-4M21.100 13.500l-4 1 1 4M21.100 10.500l-4-1 1-4M2.900 13.500l4 1-1 4"/></g></svg>',
+    other: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#7fe08a"/></svg>',
+  };
+  const seasonIcon = id => h('span.season-icon', { 'aria-hidden': 'true', html: SEASON[id] || SEASON.other });
 
   // ---------- Toasts and dialogs ----------
   function toast(text) {
@@ -114,6 +124,6 @@
     h('div.top', {}, iconBtn('back', onBack, 'Back'), h('h2', {}, title)), kids));
 
 
-  T.UIkit = { $, app, h, btn, iconBtn, sheet, toast, confirmBox, saveFile, copyText, pickFile, tribeImg, show, screen, closeSheets, ICON, STAR };
+  T.UIkit = { $, app, h, btn, iconBtn, sheet, toast, confirmBox, saveFile, copyText, pickFile, tribeImg, show, screen, closeSheets, ICON, tess, price, seasonIcon };
   T.UI = {};
 })();

@@ -29,16 +29,18 @@
     content.applied = applied;
     content.techIds = Object.keys(content.techs);
     content.tribeIds = Object.keys(content.tribes);
-    content.mosaicIds = Object.keys(content.mosaics || {});
     content.mosaicShapes = {};
-    for (const id of content.mosaicIds) content.mosaicShapes[id] = shapesOf(content.mosaics[id].grids);
+    for (const [id, m] of Object.entries(content.mosaics || {})) { const shapes = shapesOf(m && m.grids); if (shapes.length) content.mosaicShapes[id] = shapes; }
+    content.mosaicIds = Object.keys(content.mosaicShapes);
+    content.seasons = (Array.isArray(content.seasons) ? content.seasons : []).filter(q => q && q.id && Number.isInteger(q.turns) && q.turns > 0);
     return content;
   };
   /* Turns the drawings of a mosaic into lists of cells, one list for each way it can be turned or
      mirrored: [[dx, dy, what], ...]. The first cell is always at 0, 0. */
   function shapesOf(grids) {
     const out = new Map();
-    for (const grid of grids || []) {
+    for (const grid of Array.isArray(grids) ? grids : []) {
+      if (!Array.isArray(grid)) continue;
       const cells = [];
       grid.forEach((row, y) => String(row).trim().split(/\s+/).forEach((what, x) => { if (what !== '.') cells.push([x, y, what]); }));
       if (!cells.length) continue;
@@ -170,6 +172,9 @@
     for (const [u, n] of Object.entries(p.trainDiscount || {})) extra.push(`${low(u)}s cost ${stars(n)} less`);
     const STAT = { def: 'defence', atk: 'attack', hp: 'health', mv: 'movement', rng: 'range', cost: 'cost' };
     for (const [u, o] of Object.entries(p.unitOverrides || {})) for (const [k, v] of Object.entries(o)) if (STAT[k] && db.units[u]) extra.push(`${low(u)}s have ${v} ${STAT[k]} instead of ${db.units[u][k]}`);
+    const cheap = {};
+    for (const [a, o] of Object.entries(p.actions || {})) if (db.actions[a] && o.cost < db.actions[a].cost && !('tech' in o)) (cheap[o.cost] = cheap[o.cost] || []).push(db.actions[a].name);
+    for (const [n, names] of Object.entries(cheap)) extra.push(`${names.map(q => q[0].toLowerCase() + q.slice(1)).join(' and ')} for ${+n ? stars(+n) : 'nothing'}`);
     if (p.waterBias > 0) extra.push('more sea on the map');
     if (extra.length) facts.push(['Also', cap(extra.join('; '))]);
     const gr = T.growthOf(tribe);
@@ -1495,9 +1500,16 @@
     }
   }
 
+  // A harvest takes the resource and builds nothing. It is worth more in its season.
+  const isHarvest = def => !!def.pop && !def.building && !!def.need && !!def.need.resource && def.resource === null;
+  // How much an action adds to a city's growth right now
+  T.popGain = (S, p, id) => { const def = T.actionDef(S, p, id); return (def.pop || 0) * (isHarvest(def) ? seasonal(S, 'harvest') || 1 : 1); };
+
   function doAct(S, p, x, y, id, ev) {
     const def = T.actionDef(S, p, id), t = tile(S, x, y), pl = S.players[p];
     pl.stars -= def.cost || 0;
+    const gain = T.popGain(S, p, id);
+    ev.push({ type: 'act', id, x, y, p, pop: gain });
     const cid = t.o;
     const c = cid && S.cities[cid] && S.cities[cid].o === p ? S.cities[cid] : null;
     if (def.stars) pl.stars += def.stars;
@@ -1521,12 +1533,10 @@
       }
     }
     if (def.road) t.road = true;
-    // A harvest takes the resource and builds nothing. It is worth more in its season, and some tribes see it grow back.
-    const harvest = def.pop && !def.building && def.need && def.need.resource && def.resource === null;
-    const again = harvest && perk(S, p, 'regrow');
+    // Some tribes see what they harvest grow back
+    const again = isHarvest(def) && perk(S, p, 'regrow');
     if (again && again.resource === def.need.resource) t.back = [again.resource, S.turn + again.turns];
-    if (def.pop && c) addPop(S, c, def.pop * (harvest ? seasonal(S, 'harvest') || 1 : 1), ev);
-    ev.push({ type: 'act', id, x, y, p });
+    if (gain && c) addPop(S, c, gain, ev);
     recomputeConnections(S, p, ev);
     checkMosaics(S, c, ev);
     if (def.unit) { const u = unitAt(S, x, y); if (u) { u.moved = u.attacked = true; } }

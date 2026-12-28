@@ -63,7 +63,7 @@
         btn('File', () => { const c = { ...p }; delete c.enabled; saveFile(p.id + '.json', JSON.stringify(c, null, 1)); }, 'small'),
         btn('Delete', () => confirmBox(`Delete ${p.name}?`, 'You can install it again from its file.', 'Delete', async () => { M.packs.splice(i, 1); await M.persist(); again(); }, true), 'small danger')));
     const pal = { shallow: A.palette.shallow, ocean: A.palette.ocean, cloud: A.palette.cloud, bg: A.palette.bg, road: A.palette.road };
-    const labels = { shallow: 'Shallow water', ocean: 'Ocean', cloud: 'Clouds', bg: 'Background', road: 'Roads' };
+    const labels = { shallow: 'Shallow water', ocean: 'Ocean', cloud: 'Unseen land', bg: 'Background', road: 'Roads' };
     const body = h('div.stack', {},
       box,
       h('p', {}, 'Packs change how the game looks without changing its rules, so players on the same game can each use their own.'),
@@ -139,8 +139,8 @@
         h('div.fields', {},
           sel('startTech', 'Technology', T.db.techIds.map(t => [t, T.db.techs[t].name])),
           sel('startUnit', 'Unit', Object.keys(T.db.units).filter(u => !T.db.units[u].naval).map(u => [u, T.db.units[u].name])),
-          num('stars', 'Extra stars', [[-2, '-2'], [0, 'None'], [2, '+2'], [4, '+4']]),
-          num('disc', 'Cheaper tech', [[0, 'No'], [1, '1 star less'], [2, '2 stars less']]),
+          num('stars', 'Extra tesserae', [[-2, '-2'], [0, 'None'], [2, '+2'], [4, '+4']]),
+          num('disc', 'Cheaper tech', [[0, 'No'], [1, '1 tessera less'], [2, '2 tesserae less']]),
           sel('growth', 'First growth', [['', 'Best for the homeland'], ...Object.values(T.db.actions).filter(a => a.pop && a.need && a.need.resource).map(a => [a.need.resource, T.db.resources[a.need.resource].name + ' (' + T.db.techs[a.tech].name + ')'])])),
         h('p.small', {}, 'The capital always gets two of its growth resource, so it can level up with at most one technology.')),
       box,

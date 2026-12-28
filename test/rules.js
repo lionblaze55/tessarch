@@ -161,9 +161,9 @@ const season = (S, id) => { let t = 0; for (const q of T.db.seasons) { if (q.id 
 const as = (S, p, tribe) => { S.players[p].tribe = tribe; };
 { // What each tribe can do
   const S = game(2), c = T.citiesOf(S, 0)[0]; T.tile(S, 1, 4).r = 'fruit'; act(S, { k: 'act', x: 1, y: 4, id: 'gather' });
-  for (let i = 0; i < 5; i++) { act(S, { k: 'end' }); act(S, { k: 'end' }); }
+  for (let i = 0; i < 6; i++) { act(S, { k: 'end' }); act(S, { k: 'end' }); }
   const early = T.tile(S, 1, 4).r; act(S, { k: 'end' }); act(S, { k: 'end' });
-  check('solmere: gathered fruit grows back after six turns', !early && T.tile(S, 1, 4).r === 'fruit' && c.level >= 1);
+  check('solmere: gathered fruit grows back after seven turns', !early && T.tile(S, 1, 4).r === 'fruit' && c.level >= 1);
 }
 {
   const S = game(2, set => { set(1, 4, { t: 'mountain' }); }); as(S, 0, 'karrow'); as(S, 1, 'vorn');

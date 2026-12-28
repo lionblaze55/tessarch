@@ -79,9 +79,9 @@ const out = process.argv[2] || require('path').join(__dirname, '../dist/test-sho
   // Tech banner and the disabled chip shake
   await p.evaluate(() => T.Game.submit({ k: 'tech', id: 'climbing' }));
   await shot('e-tech', 350);
-  // End turn: the computer plays, then the turn banner and stars fly in
+  // End turn: the computer plays, then the turn banner and tesserae fly in
   await p.waitForTimeout(1600);
-  await p.evaluate(() => { const S = T.Game.S; for (const c of T.citiesOf(S, 0)) while (c.pending.length) T.Game.submit({ k: 'reward', c: c.id, id: T.rewardFor(c.pending[0]).options[0].id }); document.querySelectorAll('.sheet').forEach(e => e.remove()); });
+  await p.evaluate(() => document.querySelectorAll('.sheet').forEach(e => e.remove()));
   await p.waitForTimeout(300);
   await p.getByRole('button', { name: 'End turn' }).click();
   for (let i = 0; i < 60; i++) { if (await p.evaluate(() => T.Game.myTurn())) break; await p.waitForTimeout(100); }

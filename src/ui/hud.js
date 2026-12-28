@@ -2,7 +2,7 @@
 (function () {
   const T = globalThis.T, R = T.Render, A = T.Art, N = T.Net, G = T.Game, F = T.Feel;
   const UI = T.UI;
-  const { $, app, h, btn, iconBtn, sheet, toast, confirmBox, saveFile, copyText, tribeImg, show, closeSheets, STAR } = T.UIkit;
+  const { $, app, h, btn, iconBtn, sheet, toast, confirmBox, saveFile, copyText, tribeImg, show, closeSheets, tess, price, seasonIcon } = T.UIkit;
 
   // ---------- In-game HUD ----------
   let hud = null;
@@ -21,7 +21,7 @@
 
   let selection = null; // { x, y, mode: 'unit'|'tile' }
 
-  function clearSel() { selection = null; R.sel = R.reach = R.targets = null; R.touch(); }
+  function clearSel() { selection = null; pics.size > 60 && pics.clear(); R.sel = R.reach = R.targets = null; R.touch(); }
 
   function setUnitOverlay(u) {
     const S = G.S;
@@ -39,6 +39,7 @@
 
   function onTap(x, y) {
     const S = G.S; if (!S) return;
+    R.plan = null;
     const t = T.tile(S, x, y);
     if (!S.players[R.viewer].explored[T.idx(S, x, y)]) { clearSel(); refresh(); return; }
     const mine = G.myTurn();
@@ -98,8 +99,9 @@
     const cur = S.players[S.cur];
     const topbar = h('div.bar.topbar', {},
       iconBtn('menu', showGameMenu, 'Game menu'),
-      h('div.stat.stars', {}, h('b.num', {}, STAR + ' ', h('span', { id: 'stars-val' }, String(starsShown(vp.stars))), h('em', {}, '+' + T.income(S, R.viewer))), h('span', {}, 'Stars')),
+      h('div.stat.stars', {}, h('b.num', {}, tess(), ' ', h('span', { id: 'stars-val' }, String(starsShown(vp.stars))), h('em', {}, '+' + T.income(S, R.viewer))), h('span', {}, 'Tesserae')),
       h('div.stat', {}, h('b.num', {}, S.mode === 'renown' ? `${S.turn + 1}/${S.maxTurns}` : S.turn + 1), h('span', {}, 'Turn')),
+      seasonStat(S),
       h('div.stat', {}, h('b.num', { id: 'score-val', class: scoreBump(vp.score) ? 'bump' : '' }, vp.score.toLocaleString('en-US')), h('span', {}, 'Score')),
       iconBtn('score', showScores, 'Scores and tasks'));
 
@@ -139,11 +141,11 @@
     if (T.db.techIds.some(id => T.canResearch(S, p, id) && T.techCost(S, p, id) <= pl.stars)) return 'You can afford a technology. Tap the button at the bottom left to choose one.';
     const c = T.citiesOf(S, p).find(q => !T.unitAt(S, q.x, q.y) && T.trainable(S, p).some(id => !T.trainBlock(S, q, id)));
     if (c) return 'Tap your city to train another unit.';
-    if (!ready) return 'Nothing left to do this turn. Tap End turn to collect stars and carry on.';
+    if (!ready) return 'Nothing left to do this turn. Tap End turn to collect tesserae and carry on.';
     return null;
   }
 
-  // ---------- Stars counter: counts up and down instead of jumping ----------
+  // ---------- Tesserae counter: counts up and down instead of jumping ----------
   const SV = { key: null, shown: 0, target: 0, hold: false, delta: 0, raf: 0 };
   function starsShown(actual) {
     const key = G.gameId + ':' + R.viewer;
@@ -182,18 +184,19 @@
     return b;
   }
 
-  // ---------- Turn start: a banner, and the turn's stars fly from each city to the counter ----------
+  // ---------- Turn start: a banner, and the turn's tesserae fly from each city to the counter ----------
   function banner(p, title, sub, cls) {
     if (G.S.tutorial) return; // the coach is talking
     const S = G.S, pl = S.players[p];
     document.querySelectorAll('.banner' + (cls ? '.' + cls : ':not(.tech)')).forEach(e => e.remove());
     const b = h('div.banner' + (cls ? '.' + cls : ''), { 'aria-live': 'polite' },
-      cls ? null : tribeImg(pl.tribe, 128),
+      cls === 'season' ? seasonIcon(T.season(S).id) : cls ? null : tribeImg(pl.tribe, 128),
       h('div', {}, h('b', {}, title || 'Turn ' + (S.turn + 1)), h('span', {}, sub || (S.mode === 'renown' ? `${pl.name} · ${Math.max(0, S.maxTurns - S.turn)} turns left` : pl.name))));
     app().append(b);
-    setTimeout(() => b.remove(), cls ? 2200 : 1900);
+    setTimeout(() => b.remove(), cls === 'season' ? 3400 : cls ? 2200 : 1900);
   }
-  G.ui.techBanner = id => { const d = T.db.techs[id]; if (d && G.S) banner(R.viewer, d.name, 'New technology', 'tech'); };
+  G.ui.techBanner = (id, from) => { const d = T.db.techs[id]; if (d && G.S) banner(R.viewer, d.name, from !== undefined && from !== null ? 'Copied from ' + G.S.players[from].name : 'New technology', 'tech'); };
+  G.ui.mosaic = e => { const m = T.db.mosaics[e.id], c = G.S && G.S.cities[e.city]; if (m && c && !G.S.tutorial) banner(R.viewer, m.name, `${c.name}: ${m.desc}`, 'tech'); };
 
   function turnStart(p) {
     const S = G.S; if (!S || !hud) return;
@@ -201,7 +204,9 @@
     const held = selection && selection.mode === 'unit' && S.units[selection.id];
     if (held && held.o === p) { selection.x = held.x; selection.y = held.y; setUnitOverlay(held); } else clearSel();
     refresh();
-    banner(p);
+    // The first turn of a season says so, with what it changes
+    const q = T.season(S), begins = q && S.turn > 0 && T.season(S, S.turn - 1).id !== q.id;
+    if (begins) banner(p, q.name, q.desc, 'season'); else banner(p);
     F.sfx('yourturn'); F.buzz([15, 40, 15]);
     const pl = S.players[p], inc = T.income(S, p);
     if (!inc || S.turn === 0) return;
@@ -223,7 +228,7 @@
     flights.forEach((q, i) => {
       let [cx, cy] = R.clientOf(q.c.x, q.c.y);
       cx = Math.max(-20, Math.min(a.width + 20, cx)); cy = Math.max(-20, Math.min(a.height + 20, cy - 30));
-      const el = h('div.flystar', {}, STAR);
+      const el = h('div.flystar', {}, tess());
       app().append(el);
       const midX = (cx + tx) / 2 + (cx < tx ? -40 : 40), midY = Math.min(cy, ty) - 30;
       const anim = el.animate([
@@ -302,7 +307,7 @@
     panel.append(h('div.phead', {},
       h('img', { src: A.unitIcon(u.t, tribeId, 92), alt: '' }),
       h('div.t', {},
-        h('h3', {}, (u.vet ? 'Veteran ' : '') + d.name + (u.cargo ? ' with ' + T.unitDef(S, u.o, u.cargo).name : '')),
+        h('h3', {}, (u.vet ? 'Veteran ' : '') + d.name + (u.city ? ' from ' + u.city.name : '') + (u.cargo ? ' with ' + T.unitDef(S, u.o, u.cargo).name : '')),
         h('div.statline', {},
           h('span', {}, 'Health ', h('b', {}, Math.ceil(u.hp) + '/' + u.max)),
           h('span', {}, 'Attack ', h('b', {}, d.atk)),
@@ -317,6 +322,12 @@
     const t = T.tile(S, u.x, u.y);
     if (T.canCapture(S, u)) chips.append(chip(t.village ? 'Claim village' : 'Capture city', null, () => act({ k: 'capture', u: u.id }, () => followUnit(u.id)), { gold: true }));
     else if (t.village || (t.city && S.cities[t.city].o !== u.o)) chips.append(chip(t.village ? 'Claim village' : 'Capture city', null, null, { off: true, why: 'Next turn' }));
+    if (T.canPillage(S, u)) chips.append(chip('Pillage', ['+' + T.db.rules.pillageStars + ' ', tess()], () => act({ k: 'pillage', u: u.id }, () => followUnit(u.id)), { gold: true, why: 'Destroys the ' + T.db.buildings[t.b].name.toLowerCase() }));
+    const sea = T.perk(S, u.o, 'floatCities');
+    if (u.city || (sea && d.naval)) {
+      const block = T.foundBlock(S, u);
+      chips.append(chip(u.city ? 'Settle here' : 'Floating city', u.city ? 'Free' : price(sea.cost), () => act({ k: 'found', u: u.id }, () => { selection = { mode: 'tile', x: u.x, y: u.y }; R.sel = { x: u.x, y: u.y }; R.reach = R.targets = null; refresh(); }), { gold: !block, off: !!block, why: block }));
+    }
     if (t.ruin && !u.attacked) chips.append(chip('Search ruin', null, () => act({ k: 'ruin', u: u.id }, () => followUnit(u.id)), { gold: true }));
     if (!u.vet && u.kills >= T.db.rules.vetKills) chips.append(chip('Promote', '+' + T.db.rules.vetHp + ' health', () => act({ k: 'promote', u: u.id }, () => followUnit(u.id)), { gold: true }));
     if (d.skills.includes('mend') && !u.attacked) chips.append(chip('Heal others', '+' + T.db.rules.healOther, () => act({ k: 'healothers', u: u.id }, () => followUnit(u.id))));
@@ -324,13 +335,13 @@
     for (const up of d.upgrades || []) {
       const def = T.db.units[up.to];
       const err = T.check(S, { k: 'upgrade', p: u.o, u: u.id, to: up.to });
-      chips.append(chip('Upgrade to ' + def.name, STAR + ' ' + up.cost, () => act({ k: 'upgrade', u: u.id, to: up.to }, () => followUnit(u.id)), { off: !!err, why: err }));
+      chips.append(chip('Upgrade to ' + def.name, price(up.cost), () => act({ k: 'upgrade', u: u.id, to: up.to }, () => followUnit(u.id)), { off: !!err, why: err }));
     }
     // Harvesting from a ship, such as whales
     for (const { id, def, block } of T.tileActions(S, u.o, u.x, u.y)) {
-      if (def.unit) chips.append(chip(def.name, def.stars ? '+' + def.stars + ' ' + STAR : null, () => act({ k: 'act', x: u.x, y: u.y, id }, () => followUnit(u.id)), { off: !!block, why: block }));
+      if (def.unit) chips.append(chip(def.name, def.stars ? ['+' + def.stars + ' ', tess()] : null, () => act({ k: 'act', x: u.x, y: u.y, id }, () => followUnit(u.id)), { off: !!block, why: block }));
     }
-    if (S.players[u.o].techs.devotion) chips.append(chip('Disband', '+' + Math.floor(d.cost / 2) + ' ' + STAR, () => confirmBox('Disband this unit?', 'It leaves your army for half its cost.', 'Disband', () => { act({ k: 'disband', u: u.id }); clearSel(); refresh(); }, true)));
+    if (S.players[u.o].techs.devotion) chips.append(chip('Disband', ['+' + Math.floor(d.cost / 2) + ' ', tess()], () => confirmBox('Disband this unit?', 'It leaves your army for half its cost.', 'Disband', () => { act({ k: 'disband', u: u.id }); clearSel(); refresh(); }, true)));
     if (d.skills.some(q => T.db.skills[q])) chips.append(chip('Skills', d.skills.length, () => {
       const q = sheet([h('h3', {}, d.name), h('ul', { style: 'margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px' }, d.skills.filter(k => T.db.skills[k]).map(k => h('li', {}, h('b', {}, k[0].toUpperCase() + k.slice(1)), ': ' + T.db.skills[k]))), btn('Close', () => q.remove(), 'wide')], { center: true });
     }));
@@ -347,6 +358,9 @@
     const parts = [terr.name];
     if (res) parts.push(res.name);
     if (build) parts.push(build.name);
+    if (T.frozen(S, t)) parts[0] = 'Ice';
+    else if (T.flooded(S, t)) parts[0] = 'Flooded ' + terr.name.toLowerCase();
+    if (t.back && !t.r && !t.b) parts.push(`${T.db.resources[t.back[0]].name} back in ${t.back[1] - S.turn} turn${t.back[1] - S.turn > 1 ? 's' : ''}`);
     if (t.road) parts.push(T.db.terrains[t.t].water ? 'Bridge' : 'Road');
     if (t.village) parts.push('Free village');
     if (t.ruin) parts.push('Ancient ruin');
@@ -354,17 +368,21 @@
     panel.append(h('div.phead', {}, h('div.t', {},
       h('h3', {}, parts.join(', ')),
       h('p.small', {}, owner ? `${owner.name}, ${S.players[owner.o].name} territory` : (t.village ? 'Move a unit here and claim it next turn.' : t.ruin ? 'Move a unit here to search it.' : terr.needTech && !T.hasTech(S, R.viewer, terr.needTech) ? `Your units need ${T.db.techs[terr.needTech].name} to go here.` : 'Unclaimed land')))));
+    const inlaid = owner && Object.keys(owner.mosaics || {}).filter(id => owner.mosaics[id].includes(T.idx(S, x, y)));
+    if (inlaid && inlaid.length) panel.append(h('p.small.inlaid', {}, inlaid.map(id => `Part of ${owner.name}'s ${T.db.mosaics[id].name}: ${T.db.mosaics[id].desc}`).join('. ')));
     if (!mine) return;
     const acts = T.tileActions(S, S.cur, x, y).filter(q => !q.def.unit);
     if (acts.length) {
+      const plans = owner && owner.o === S.cur ? T.mosaicPlans(S, owner, 3) : [];
       // Show what can be done now first, with locked ideas after
       acts.sort((a, b) => (a.block ? 1 : 0) - (b.block ? 1 : 0));
       panel.append(h('div.chips', {}, acts.map(({ id, def, block }) => {
-        let sub = def.cost ? STAR + ' ' + def.cost : 'Free';
-        const gain = [];
-        if (def.pop) gain.push('+' + def.pop + ' pop');
-        if (def.stars) gain.push('+' + def.stars + ' ' + STAR);
-        return chip(def.name, sub + (gain.length ? ' · ' + gain.join(' ') : ''), () => act({ k: 'act', x, y, id }, () => { selection = { mode: 'tile', x, y }; refresh(); }), { off: !!block, why: block });
+        const sub = [def.cost ? price(def.cost) : 'Free'], pop = def.pop ? T.popGain(S, S.cur, id) : 0;
+        if (pop) sub.push(' · +' + pop + ' pop');
+        if (def.stars) sub.push(' · +' + def.stars + ' ', tess());
+        // The piece that finishes a mosaic is worth pointing out
+        const last = !block && plans.find(q => q.steps.length === 1 && q.steps[0].x === x && q.steps[0].y === y && q.steps[0].id === id);
+        return chip(def.name, sub, () => act({ k: 'act', x, y, id }, () => { selection = { mode: 'tile', x, y }; refresh(); }), { off: !!block, gold: !!last, why: last ? 'Completes ' + T.db.mosaics[last.id].name : block });
       })));
     }
   }
@@ -384,16 +402,78 @@
         h('span', {}, 'Units ', h('b', {}, T.supported(S, c) + '/' + T.unitCap(S, c))),
         h('span', {}, h('span.swatch', { style: `background:${tribe.color}` }), ' ', S.players[c.o].name)),
       besieged ? h('p.small', {}, 'An enemy stands in this city. It earns nothing until they leave.') : null)));
-    if (!own) return;
+    const built = Object.keys(c.mosaics || {}), nomad = own && T.perk(S, c.o, 'nomad');
+    const extra = T.db.mosaicIds.length && (own || built.length) ? [chip('Mosaics', built.length ? built.length + ' built' : 'Patterns', () => showMosaics(c, own), { img: patternImg(built[0] || T.db.mosaicIds[0], S.players[c.o].tribe) })] : [];
+    if (!own) { if (extra.length) panel.append(h('div.chips', {}, extra)); return; }
+    if (nomad && !T.isCapitalOf(S, c)) {
+      const block = T.packBlock(S, c);
+      extra.push(chip('Pack up', price(nomad.cost), () => confirmBox(`Pack up ${c.name}?`, 'The city becomes a caravan with all its people. Its buildings stay behind and belong to nobody. Move the caravan to open land and settle again.', 'Pack up', () => { act({ k: 'pack', c: c.id }); const w = T.unitAt(S, c.x, c.y); if (w) followUnit(w.id); else { clearSel(); refresh(); } }), { off: !!block, why: block }));
+    }
     const list = Object.keys(T.db.units).filter(id => !T.db.units[id].noTrain && !(T.db.units[id].naval));
     list.sort((a, b) => T.unitDef(S, c.o, a).cost - T.unitDef(S, c.o, b).cost);
     panel.append(h('div.chips', {}, list.map(id => {
       const d = T.unitDef(S, c.o, id);
       const block = T.trainBlock(S, c, id);
       if (d.tech && !T.hasTech(S, c.o, d.tech)) return null;
-      return chip(d.name, STAR + ' ' + d.cost, () => { act({ k: 'train', c: c.id, t: id }); }, { img: A.unitIcon(id, S.players[c.o].tribe, 72), off: !!block, why: block });
-    })));
+      return chip(d.name, price(d.cost), () => { act({ k: 'train', c: c.id, t: id }); }, { img: A.unitIcon(id, S.players[c.o].tribe, 72), off: !!block, why: block });
+    }), extra));
   }
+
+  // ---------- Seasons ----------
+  function seasonStat(S) {
+    const q = T.season(S);
+    if (!q) return null;
+    return h('button.stat.season', { type: 'button', click: showSeasons, 'aria-label': `${q.name}, ${q.left} turn${q.left > 1 ? 's' : ''} left. Open the calendar` },
+      h('b.num', {}, seasonIcon(q.id), ' ' + q.left), h('span', {}, q.name));
+  }
+  function showSeasons() {
+    const S = G.S, now = T.season(S), list = T.db.seasons, k = list.findIndex(q => q.id === now.id);
+    let from = S.turn + now.left + 1;
+    const rows = list.map((_, i) => {
+      const q = list[(k + i) % list.length];
+      const when = i ? `From turn ${from}` : now.left > 1 ? `Now, for ${now.left} more turns` : 'Now, until the end of this turn';
+      if (i) from += q.turns;
+      return h('div.item' + (i ? '' : '.now'), {}, seasonIcon(q.id), h('div.grow', {}, h('b', {}, q.name), h('div.small', {}, when), h('div', {}, q.desc)));
+    });
+    const s = sheet([h('div.top', {}, h('h3', { style: 'flex:1' }, 'Calendar'), iconBtn('close', () => s.remove(), 'Close')), h('div.stack', {}, rows)]);
+  }
+
+  // ---------- Mosaics ----------
+  const pics = new Map();
+  function patternImg(id, tribe) {
+    const k = id + tribe;
+    if (!pics.has(k)) pics.set(k, A.mosaicPicture(T.db.mosaicShapes[id][0], tribe, 150));
+    return pics.get(k);
+  }
+  T.patternImg = patternImg;
+  // Every pattern for one city: what is built, what is close, and what each needs
+  function showMosaics(c, own) {
+    const S = G.S, tribe = S.players[c.o].tribe, plans = own ? T.mosaicPlans(S, c, 1) : [];
+    const rank = id => (c.mosaics[id] ? 0 : plans.some(q => q.id === id) ? 1 + plans.findIndex(q => q.id === id) / 100 : 2);
+    const ids = T.db.mosaicIds.filter(id => own || c.mosaics[id]).sort((a, b) => rank(a) - rank(b));
+    const look = q => {
+      s.remove();
+      R.plan = { cells: q.cells };
+      const [x, y] = q.cells[0];
+      clearSel(); refresh(); R.panTo(x, y, 0.5, 0.42);
+    };
+    const s = sheet([
+      h('div.top', {}, h('h3', { style: 'flex:1' }, `Mosaics in ${c.name}`), iconBtn('close', () => s.remove(), 'Close')),
+      own ? h('p.small', {}, 'Build these patterns inside the border and the city keeps the bonus for as long as the pattern stands. Patterns can be turned any way round, and a tile counts for one pattern at a time.') : null,
+      h('div.stack', {}, ids.map(id => {
+        const m = T.db.mosaics[id], plan = plans.find(q => q.id === id), have = c.mosaics[id];
+        const need = plan && plan.techs.map(q => T.db.techs[q].name);
+        const state = have ? 'Built' : plan ? `${plan.steps.length} to build, ` : own ? 'No room for this here yet' : '';
+        return h('div.item.mosaic' + (have ? '.have' : plan && !need.length && plan.steps.length === 1 ? '.close' : ''), {},
+          h('img', { src: patternImg(id, tribe), alt: 'Pattern: ' + wordsOf(id), width: 76, height: 76 }),
+          h('div.grow', {}, h('b', {}, m.name), h('div', {}, m.desc),
+            h('div.small', {}, state, plan ? price(plan.cost) : null, need && need.length ? `, needs ${need.join(' and ')}` : null, have || plan ? null : ` (${wordsOf(id)})`)),
+          have || plan ? btn('Show', () => look(have ? { cells: have.map(i => [i % S.size, Math.floor(i / S.size), '', true]) } : plan), 'small' + (plan && !need.length ? ' gold' : '')) : null);
+      })),
+    ]);
+  }
+  const wordOf = w => ({ road: 'road', city: 'the city', anytemple: 'any temple' }[w] || (T.db.buildings[w] || T.db.terrains[w] || { name: w }).name.toLowerCase());
+  const wordsOf = id => T.db.mosaicShapes[id][0].map(q => wordOf(q[2])).join(', ');
 
   // ---------- Tech tree ----------
   function showTech() {
@@ -411,12 +491,12 @@
       const cls = (have ? '.have' : !can ? '.lock' : afford ? '.can' : '.poor') + (id === justResearched ? '.just' : '');
       return h('button.tech' + cls, { type: 'button', 'data-tech': id, click: () => techDetail(id, () => { s.remove(); showTech(); }) },
         h('b', {}, def.name),
-        h('span.cost.num', {}, have ? 'Known' : STAR + ' ' + cost),
+        h('span.cost.num', {}, have ? 'Known' : price(cost)),
         h('span', {}, def.desc || ''));
     };
     const col = id => h('div.tcol', {}, card(id), kids(id).map(k => col(k)));
     inner.append(
-      h('div.top', {}, h('h3', { style: 'flex:1' }, 'Technology'), h('b.num', { style: 'color:var(--gold)' }, STAR + ' ' + pl.stars), iconBtn('close', () => s.remove(), 'Close')),
+      h('div.top', {}, h('h3', { style: 'flex:1' }, 'Technology'), h('b.num', { style: 'color:var(--gold)' }, price(pl.stars)), iconBtn('close', () => s.remove(), 'Close')),
       h('div.techtree', {}, roots.map(r => h('div.branch', {}, h('div.troot', {}, card(r)), h('div.tkids', {}, kids(r).map(k => col(k)))))));
     justResearched = null;
   }
@@ -434,15 +514,17 @@
   function techDetail(id, after) {
     const S = G.S, p = R.viewer, def = T.db.techs[id], pl = S.players[p];
     const cost = T.techCost(S, p, id), can = T.canResearch(S, p, id), mine = G.myTurn() && S.cur === p;
-    const err = !mine ? 'Wait for your turn.' : pl.techs[id] ? 'You already know this.' : !can ? `Research ${(T.db.techs[def.requires] || {}).name} first.` : cost > pl.stars ? 'You need more stars.' : null;
+    const err = !mine ? 'Wait for your turn.' : pl.techs[id] ? 'You already know this.' : !can ? `Research ${(T.db.techs[def.requires] || {}).name} first.` : cost > pl.stars ? 'You need more tesserae.' : null;
+    const copies = !!T.perk(S, p, 'copyTech') && can, copyErr = copies ? (mine ? T.copyBlock(S, p, id) : 'Wait for your turn.') : null;
     const s = sheet([
       h('h3', {}, def.name),
       h('p', {}, def.desc || ''),
       h('ul', { style: 'margin:0;padding-left:18px' }, unlocksOf(id).map(x => h('li', {}, x))),
       err ? h('p.small', {}, err) : null,
+      copies ? btn(copyErr ? 'Copy for free: ' + copyErr.toLowerCase() : 'Copy for free from a neighbour', () => { s.remove(); justResearched = id; act({ k: 'copy', id }); if (after) after(); }, 'wide', { disabled: !!copyErr }) : null,
       h('div.row', {},
         btn('Close', () => s.remove(), 'ghost grow'),
-        !pl.techs[id] ? btn(`Research for ${STAR} ${cost}`, () => { s.remove(); justResearched = id; act({ k: 'tech', id }); if (after) after(); }, 'gold grow', { disabled: !!err }) : null),
+        !pl.techs[id] ? btn(['Research ', price(cost)], () => { s.remove(); justResearched = id; act({ k: 'tech', id }); if (after) after(); }, 'gold grow', { disabled: !!err }) : null),
     ], { center: true });
     s.style.zIndex = 36;
     s.classList.add('techinfo');
@@ -546,6 +628,7 @@
   function fallen(p) {
     const S = G.S, pl = S.players[p], others = G.localHumans().length;
     if (S.over || document.querySelector('.sheet.fallen')) return;
+    if (S.daily) { T.Daily.finish(p); return; }
     clearSel();
     // Alone against the computer, the game waits for an answer
     if (!G.net && !others) G.hold(true);
@@ -563,6 +646,7 @@
   function gameOver(ov) {
     const S = G.S;
     if (document.querySelector('.sheet.over')) return;
+    if (S.daily) { T.Daily.finish(R.viewer); return; }
     document.querySelectorAll('.sheet.fallen').forEach(e => e.remove());
     const win = ov.winner != null ? S.players[ov.winner] : null;
     const iWon = win && G.isLocal(win.id);

@@ -16,7 +16,7 @@ Saves stay on the device you play on. To move one, see [Moving a save](#moving-a
 ## The tutorial
 
 The first time you open Tessarch, **Play the tutorial** is at the top of the menu. It is a real game on a small map, with a
-coach that points at the next thing to tap: moving, growing a city, training, claiming a village, technology and a fight.
+coach that points at the next thing to tap: moving, growing a city, a first mosaic, training, claiming a village, technology and a fight.
 It takes about five minutes.
 
 If you know the game already, tap **New game** instead and it won't be offered again. You can also leave part way with
@@ -25,11 +25,13 @@ If you know the game already, tap **New game** instead and it won't be offered a
 ## Your first game
 
 1. Tap **New game**. Pick a tribe; [Solmere](Tribes.md) is a good first choice. Leave the rest as it is and tap **Start**.
-2. Tap the fruit next to your city, then **Gather fruit**. That costs stars and adds population.
+2. Tap the fruit next to your city, then **Gather fruit**. That costs tesserae, the coloured stones at the top, and adds population.
 3. Tap your warrior, then one of the white markers to move. Head for the nearest village: a small grey settlement.
-4. Tap **End turn**. You earn stars at the start of every turn.
+4. Tap **End turn**. You earn tesserae at the start of every turn.
 5. When your warrior stands on a village, tap it again next turn and choose **Claim**. That is your second city.
 6. Tap the button at the bottom left to research a technology when you can afford one.
+7. Tap your city, then **Mosaics**, to see which patterns you could build around it. They are where most of a city's strength
+   comes from. [How to play](How-to-play.md#mosaics) explains them.
 
 Hints appear along the bottom during the first three turns. **Hide tips** turns them off, and Settings turns them back on.
 

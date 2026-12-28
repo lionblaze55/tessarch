@@ -42,8 +42,9 @@ npm run test:all     # rules and the browser suites, about three minutes
 |---|---|
 | `engine` | Runs in Node. Plays whole games with every tribe, checks that the same seed gives the same game, and that mods and saves from older versions still load. |
 | `rules` | One small check for every rule that was once broken. Add one when you fix a gameplay bug. |
-| `fuzz` | Plays random legal moves and checks after each one that units, tiles, cities and stars still add up. `node test/fuzz.js 500` runs more games. |
-| `play` | Draws every unit and building, then goes through research, a harvest, a level-up reward, training and the victory screen. |
+| `fuzz` | Plays random legal moves and checks after each one that units, tiles, cities and tesserae still add up. `node test/fuzz.js 500` runs more games. |
+| `play` | Draws every unit and building, then goes through research, a harvest, a mosaic, training and the victory screen. |
+| `daily` | The daily map: the same day gives the same game, results, links and what happens with bad ones. |
 | `tutorial` | Plays the whole tutorial by tapping only what the coach points at, on four screen sizes, then the ways to skip it, and the tribe picker. |
 | `feel` | Every sound's loudness and length, and the animations. |
 | `editor` | The map editor on a phone-size screen. |
@@ -76,4 +77,5 @@ and release notes. GitHub runs everything on every push.
 - Renaming an id that mods or saves use: add the old and new id to `src/core/compat.js` and to the table in
   [Modding](Modding.md#changes-from-10), so older files keep working.
 
-After changing tribes or units, run `node tools/wiki-tables.js` to rewrite [Tribes](Tribes.md) and [Units](Units.md).
+After changing tribes, units, mosaics or seasons, run `node tools/wiki-tables.js`. It rewrites [Tribes](Tribes.md),
+[Units](Units.md) and the lists in [How to play](How-to-play.md).

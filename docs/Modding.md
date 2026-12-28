@@ -1,6 +1,6 @@
 # Tessarch Modding Reference
 
-Version 1.0 · November 8, 2026
+For Tessarch 2.0
 
 A Tessarch mod is one JSON object that is deep-merged over the core rules, so a mod states only what it adds or changes. The core game ships in the same format: open **Mods**, then **Export the core rules as a mod template** to get every default value as a starting file.
 
@@ -26,7 +26,7 @@ A later mod wins any conflict. Players reorder mods with the **Up** button.
 | Number, string, boolean or `null` | Replaces the existing value. |
 | Key named `__proto__`, `constructor` or `prototype` | Ignored. |
 
-So `{"units": {"warrior": {"atk": 3}}}` changes one number and keeps every other warrior field. But `{"units": {"warrior": {"skills": ["charge"]}}}` replaces the warrior's whole skill list, and anything in `rewards` replaces all city rewards (it is an array).
+So `{"units": {"warrior": {"atk": 3}}}` changes one number and keeps every other warrior field. But `{"units": {"warrior": {"skills": ["charge"]}}}` replaces the warrior's whole skill list, and setting `seasons` replaces the whole calendar (it is an array).
 
 ### Removing content
 
@@ -59,7 +59,7 @@ Every player in a multiplayer game must apply exactly the same rules, because ea
 | `version` | No | A version string such as `"1.2.0"`. Changing it changes the rules fingerprint. |
 | `author`, `description` | No | Shown on the Mods screen. |
 | `requires` | No | A list of mod ids that must load first. A missing one is a warning, not an error. |
-| `content` | No | The sections to merge: `rules`, `tribes`, `units`, `skills`, `techs`, `terrains`, `resources`, `buildings`, `actions`, `rewards`, `tasks`, `maps`, `layouts`. |
+| `content` | No | The sections to merge: `rules`, `tribes`, `units`, `skills`, `techs`, `terrains`, `resources`, `buildings`, `actions`, `mosaics`, `seasons`, `rewards`, `tasks`, `maps`, `layouts`. |
 | `remove` | No | Section name to list of ids to delete. |
 | `textures` | No | Images keyed by texture key, the same as a texture pack. They apply whenever the mod is enabled. |
 
@@ -98,7 +98,7 @@ Installed mods live in the browser's own storage (IndexedDB, falling back to loc
 
 | Key | Default | What it controls |
 | --- | --- | --- |
-| `startStars` | 5 | Stars each player starts with, before the tribe's `perks.startStars`. |
+| `startStars` | 5 | Tesserae each player starts with, before the tribe's `perks.startStars`. The currency was called stars before 2.0, and the keys in files still are. |
 | `startRevealRadius` | 2 | Tiles revealed around each capital at the start. |
 | `techBase` | 4 | Tech cost = tier × number of cities + `techBase`. |
 | `scholarshipDiscount` | 0.33 | Share taken off tech costs once the player knows the tech with id `scholarship`. |
@@ -113,15 +113,18 @@ Installed mods live in the browser's own storage (IndexedDB, falling back to loc
 | `vetKills` | 3 | Kills before a unit can be promoted to veteran. |
 | `vetHp` | 5 | Maximum health a promotion adds. |
 | `unitCapBonus` | 1 | A city supports level + this many units. |
+| `borderLevel` | 3 | City level at which borders grow to two tiles. |
+| `citySpacing` | 3 | Smallest distance from a new city (a caravan settling, a floating city) to any other city or village. |
+| `pillageStars` | 2 | Tesserae for pillaging a building. |
 | `villageDensity` | 22 | Map generator: about one village per this many land tiles. |
 | `ruinDensity` | 70 | Map generator: about one ruin per this many tiles. |
-| `score` | object | Points per tech tier (`tier` 100), explored tile (`tile` 5), city (`city` 100), city level (`cityLevel` 50), star of unit cost (`unitCost` 5), park (`park` 250) and temple level (`templeLevel` 50). |
+| `score` | object | Points per tech tier (`tier` 100), explored tile (`tile` 5), city (`city` 100), city level (`cityLevel` 50), tessera of unit cost (`unitCost` 5), park (`park` 250) and temple level (`templeLevel` 50). |
 
 ### Economy formulas
 
-- **Income** per turn = sum over cities of (level + 1 if capital + reward income + building income). A city with an enemy unit standing in it earns nothing.
-- **Computer bonus**: computer players earn +1 star a turn on Hard and +3 on Crazy.
-- **City growth**: a city at level L levels up when its population reaches L + 1. Extra population carries over. Each level-up offers a reward.
+- **Income** per turn = sum over cities of (level + 1 if capital + mosaic income + building income + reward income). A city with an enemy unit standing in it earns nothing.
+- **Computer bonus**: computer players earn +1 tessera a turn on Hard and +3 on Crazy.
+- **City growth**: a city at level L levels up when its population reaches L + 1. Extra population carries over. At `borderLevel` the city's borders grow. The core game has no other reward for a level; a mod can add [rewards](#rewards).
 - **Road connections**: each city linked to the capital by roads, bridges, its own cities or ports gives +1 population to both that city and the capital. Two ports link across up to 5 water tiles.
 
 ## Tribes
@@ -138,7 +141,8 @@ A tribe is an entry in `content.tribes`, keyed by its id. Every tribe is playabl
 | `play` | No | Two or three sentences on how to play them, shown under `desc`. The picker works out the start, bonuses and common resources from the data, so there is no need to list those. |
 | `startTech` | No | A tech id the tribe starts with. Its prerequisites are not granted. |
 | `startUnit` | No | A unit id placed in the capital. Defaults to `warrior`. |
-| `perks` | No | Starting bonuses (table below). |
+| `power` | No | `{ "name", "desc" }`: the tribe's own rule in a sentence, shown first in the picker. This is only text. The rule itself comes from a perk. |
+| `perks` | No | Bonuses and special rules (tables below). |
 | `climate` | No | Colours and terrain mix of the tribe's homeland. |
 | `art` | No | Figure, headwear, tree and house styles. See the Art section. |
 | `cities` | No | City names in founding order. When they run out, the first name gets a number. |
@@ -148,14 +152,31 @@ A tribe is an entry in `content.tribes`, keyed by its id. Every tribe is playabl
 | Key | Type | Effect |
 | --- | --- | --- |
 | `startStars` | number | Added to the global `startStars`; may be negative. |
-| `techDiscount` | number | Stars taken off every tech cost (minimum cost 1). |
+| `techDiscount` | number | Tesserae taken off every tech cost (minimum cost 1). |
 | `freeTechs` | list of tech ids | Extra techs known at the start. |
 | `startUnits` | list of unit ids | Extra units placed on free land next to the capital. |
-| `trainDiscount` | unit id to number | Stars taken off that unit's training cost. |
+| `trainDiscount` | unit id to number | Tesserae taken off that unit's training cost. |
 | `unitOverrides` | unit id to partial unit | Merged over that unit for this tribe only, for example `{ "defender": { "def": 3.5 } }`. |
 | `waterBias` | number | Adds to the map's water share, averaged over the tribes in the game. |
 | `growth` | resource id | The resource every capital is promised (see below). |
 | `growthCount` | number | How many of it are promised. Default 2. |
+
+These perks are the rules behind the core tribes' powers. Any tribe can use them, on their own or together.
+
+| Key | Type | Effect | Used by |
+| --- | --- | --- | --- |
+| `regrow` | `{ "resource", "turns" }` | A harvested resource of this kind comes back after that many turns, if the tile is still empty. | Solmere |
+| `tunnels` | `true` | Units can move from one of the tribe's cities, or a mountain inside its borders, straight to any other. It takes the whole move. | Karrow |
+| `floatCities` | `{ "cost" }` | A ship on water with `freezes: true` can found a city there. | Naiori |
+| `hideIn` | list of terrain ids | Units are hidden on this terrain unless a rival is next to them. | Brannoch |
+| `swift` | list of terrain ids | This terrain never ends the tribe's moves. | Brannoch, Ixara |
+| `nomad` | `{ "cost" }` | Cities other than the capital can be packed into a `caravan` unit. | Zephari |
+| `bounty` | `{ "kill", "city" }` | Tesserae for each kill and each city captured. | Vorn |
+| `cityIncome` | number | Added to the income of every city of level 2 and up. | Vorn |
+| `copyTech` | `{ "every" }` | One free technology per that many turns, from a tribe it has met. | Ophira |
+| `freeze` | `true` | Water with `freezes: true` next to the tribe's land units turns to ice for a while. | Frostmark |
+| `snare` | list of terrain ids | A rival that enters this terrain inside the tribe's borders can't act again that turn. | Ixara |
+| `actions` | action id to partial action | Merged over that action for this tribe only, such as `{ "fish": { "cost": 1 } }`. Use `"tech": null` to make it available from the start. | Brannoch, Frostmark, Ixara |
 
 ### Growth guarantee
 
@@ -165,7 +186,7 @@ Every capital can level up with at most one technology. The map generator places
 2. Otherwise `perks.growth` is used.
 3. Otherwise the game picks the first-tier harvest whose resource the climate favours most.
 
-To stay fair, a tribe whose start tech harvests nothing should name a `growth` resource whose harvesting tech is tier 1, so it can be researched with the starting 5 stars.
+To stay fair, a tribe whose start tech harvests nothing should name a `growth` resource whose harvesting tech is tier 1, so it can be researched with the starting 5 tesserae.
 
 ### Climate
 
@@ -189,7 +210,7 @@ Each tile takes the climate of the nearest capital, so a tribe's homeland looks 
 | `atk`, `def` | number | Attack and defence. Decimals such as 3.5 are fine. |
 | `mv` | number | Movement: tiles per turn on open ground. |
 | `rng` | number | Attack range in tiles, counted with diagonals (1 = next to it). |
-| `cost` | number | Stars to train. |
+| `cost` | number | Tesserae to train. |
 | `tech` | tech id | Needed to train it. Leave it out for a unit available from the start. |
 | `skills` | list of skill ids | Behaviours, from the table below. |
 | `naval` | boolean | A ship: moves only on water and lands on the shore. |
@@ -340,10 +361,10 @@ Everything a player does to a tile is an action in `content.actions`: harvesting
 | --- | --- |
 | `name` | Button label. |
 | `tech` | Tech needed. Without it the button shows, greyed out, with the reason. |
-| `cost` | Stars spent. |
+| `cost` | Tesserae spent. |
 | `need` | Conditions on the tile (next table). |
 | `pop` | Population added to the city that owns the tile. |
-| `stars` | Stars gained. |
+| `stars` | Tesserae gained. |
 | `building` | Building id placed on the tile, or `null` to remove the building there. |
 | `terrain` | Terrain id the tile becomes. |
 | `resource` | Resource id the tile gets, or `null` to clear it. Harvests set this to `null`. |
@@ -370,9 +391,9 @@ Everything a player does to a tile is an action in `content.actions`: harvesting
 | --- | --- |
 | `name` | Display name. |
 | `score` | Score while standing. |
-| `income` | Stars per turn for the owning city. |
+| `income` | Tesserae per turn for the owning city. |
 | `popAdj` | Id of a building it multiplies: +1 population for each such building next to it when it is built, and +1 more whenever one is built next to it later. |
-| `incomeAdj` | Id of a building it feeds on: +1 star per turn for each such building next to it. |
+| `incomeAdj` | Id of a building it feeds on: +1 tessera per turn for each such building next to it. |
 | `uniquePerCity` | Only one per city. |
 | `temple` | Gains a level every 3 turns, up to 5, each worth `score.templeLevel`. |
 
@@ -384,24 +405,96 @@ Everything a player does to a tile is an action in `content.actions`: harvesting
 
 To add a harvest that grows cities, give the action `pop` and `need.resource`. That also makes its resource a valid `perks.growth` for tribes.
 
-## City rewards, tasks and map presets
+## Mosaics
+
+A mosaic is a pattern of tiles around a city that gives it a bonus. Each entry in `content.mosaics` is one pattern:
+
+```json
+"mosaics": {
+  "milltown": {
+    "name": "Mill town",
+    "desc": "+2 tesserae a turn",
+    "color": "#f0dfa8",
+    "grids": [
+      ["farm windmill farm"],
+      ["farm windmill", ". farm"],
+      ["farm . .", ". windmill .", ". . farm"]
+    ],
+    "effect": { "income": 2 }
+  }
+}
+```
+
+`grids` lists the drawings that count. Each drawing is a list of rows, and each row is words separated by spaces. The game
+also accepts every rotation and mirror image, so draw each shape once.
+
+| Word | The tile must be |
+| --- | --- |
+| a building id, such as `farm` | that building |
+| a terrain id, such as `forest` | that terrain, with no building |
+| `road` | a road |
+| `city` | the city itself |
+| `anytemple` | any building with `temple: true` |
+| `.` | anything; it isn't part of the pattern |
+
+Every tile has to be inside the city's own border. A tile belongs to one mosaic at a time, and a city holds one of each kind.
+Core cities have a border of one tile, then two, so a drawing wider than 5 can never fit.
+
+| Effect key | Result | When |
+| --- | --- | --- |
+| `income` | +N tesserae a turn | while it stands |
+| `walls` | `true`: the city counts as walled | while it stands |
+| `heal` | `true`: units inside the city's borders recover fully in a turn | while it stands |
+| `veteran` | `true`: units trained here start as veterans | while it stands |
+| `park` | +N parks, each worth `score.park` | while it stands |
+| `pop` | +N population | once per city |
+| `unit` | a unit of this id joins | once per city |
+
+A mosaic breaks when any tile stops matching. The computer players read the same data and build towards modded patterns
+without extra setup. To take a mosaic out, list its id under `remove`.
+
+## Seasons
+
+`content.seasons` is an array, so a mod that sets it replaces the whole calendar. Seasons follow each other in list order and
+then start again.
+
+```json
+"seasons": [
+  { "id": "dry", "name": "Dry season", "turns": 6, "desc": "Clear days. Units see one tile further.", "effect": { "vision": 1 } },
+  { "id": "wet", "name": "Rains", "turns": 3, "desc": "Fields by the water flood.", "effect": { "flood": 0.1 } }
+]
+```
+
+`id`, `name` and `turns` (a whole number, at least 1) are required.
+
+| Effect key | Result |
+| --- | --- |
+| `flood` | Fields next to water end a unit's move. When the season ends, each has this chance (0–1) of growing a crop. |
+| `vision` | Units see this many tiles further. |
+| `harvest` | Growth from harvesting fruit, game and fish is multiplied by this. |
+| `freeze` | `true`: water with `freezes: true` becomes ice. Land units walk on it, ports close and ships crawl. |
+
+The ids `spring`, `summer`, `autumn` and `winter` have their own icon and colours on the map. Other ids work and use a plain
+icon. An empty list turns seasons off, and so does the option on the New game screen.
+
+## Rewards, tasks and map presets
 
 ### Rewards
 
-`content.rewards` is an array, so a mod that sets it replaces every reward. Copy the core list from the exported template and edit it. Each entry is a level and its options:
+The core game has no level-up rewards since 2.0; mosaics took their place. A mod can still add them. `content.rewards` is an array, and each entry is a level and its options:
 
 ```json
 { "level": 3, "options": [
   { "id": "walls", "name": "City walls", "desc": "Garrisoned units defend four times as well here", "effect": { "walls": true } },
-  { "id": "treasury", "name": "Treasury", "desc": "+5 stars now", "effect": { "stars": 5 } } ] }
+  { "id": "treasury", "name": "Treasury", "desc": "+5 tesserae now", "effect": { "stars": 5 } } ] }
 ```
 
 The entry with `repeat: true` and the highest level at or below the city's level is used for every level past the list. A player who ends the turn without choosing gets the first option.
 
 | Effect key | Result |
 | --- | --- |
-| `income` | +N stars per turn for this city. |
-| `stars` | +N stars now. |
+| `income` | +N tesserae per turn for this city. |
+| `stars` | +N tesserae now. |
 | `pop` | +N population now (can chain into another level-up). |
 | `walls` | The city gets walls (`wallBonus`). |
 | `border` | Borders grow to 2 tiles and the area is revealed. |
@@ -409,7 +502,7 @@ The entry with `repeat: true` and the highest level at or below the city's level
 | `unit` | A unit of this id appears in or next to the city. |
 | `survey` | Reveals a 15-step random walk from the city. `explorer` is accepted as an older name. |
 
-Option ids are free to choose. The core ids are `guildhall`, `survey`, `walls`, `treasury`, `census`, `frontier`, `gardens` and `colossus`.
+Option ids are free to choose.
 
 ### Tasks
 
@@ -419,7 +512,7 @@ Option ids are free to choose. The core ids are `guildhall`, `survey`, `walls`, 
 | --- | --- |
 | `explored` | Every tile is explored. |
 | `allTechs` | Every tech is known. |
-| `stars` | The player holds at least `n` stars. |
+| `stars` | The player holds at least `n` tesserae. |
 | `cityLevel` | A city reaches level `n`. |
 | `connected` | At least `n` cities are connected to the capital. |
 | `peace` | `n` turns pass without attacking. |
@@ -521,7 +614,7 @@ Images go in `textures` (in a mod or a texture pack) under a texture key. The mo
 | `building.<id>.<tribe>`, then `building.<id>` | A building. |
 | `unit.<id>.<tribe>`, then `unit.<id>` | A unit. |
 | `city.<level>.<tribe>`, `city.<tribe>`, `city.<level>`, `city` | A city, levels 1–8. |
-| `village.<tribe>`, `village`, `ruin`, `cloud` | Villages, ruins, fog. |
+| `village.<tribe>`, `village`, `ruin`, `cloud`, `ice` | Villages, ruins, the stone over land nobody has seen, and frozen water. |
 | `portrait.<tribe>` | The tribe picture in menus. |
 
 The **Texture packs** screen exports a template listing every key for the installed content.
@@ -538,7 +631,7 @@ Draw images with a transparent background, viewed from above at the same angle a
 
 ### Palette
 
-A texture pack's `palette` recolours shared things with hex colours: `shallow`, `ocean`, `cloud`, `cloudShade`, `bg` (behind the map), `road`, `neutral` and `neutralDark` (villages).
+A texture pack's `palette` recolours shared things with hex colours: `shallow`, `ocean`, `ice`, `cloud` and `cloudShade` (the stone over unseen land), `bg` (behind the map), `road`, `neutral` and `neutralDark` (villages).
 
 ## Validation and testing
 
@@ -561,6 +654,8 @@ The game validates a mod when it is installed, after merging it over the core ru
 | `"remove.x" must be a list of ids.` | Use an array. |
 | `The core terrain "x" cannot be removed.` | Change its fields instead. |
 | `The "warrior" unit cannot be removed…` / `At least one tribe must remain.` | Keep them. |
+| `Mosaic "x" needs "grids"…` / `uses "y", which is not a building or terrain.` | Draw each pattern as a list of rows, using the words listed under [Mosaics](#mosaics). |
+| `Season N needs an id, a name and a whole number of turns.` | Fill in the missing field. |
 
 ### Warnings
 
@@ -572,7 +667,7 @@ The game validates a mod when it is installed, after merging it over the core ru
 ### Not checked, so check by hand
 
 - Ids inside `upgrades[].to`, reward `effect.unit`, terrain `needTech` / `defTech`, resource `terrain`, `need.resource`, `need.adjacent` and `need.terrain`.
-- The shape of `rewards`, `tasks` and `maps` entries.
+- The shape of `rewards`, `tasks` and `maps` entries, and the values inside a tribe's special perks.
 - Whether references survive another mod's `remove`.
 - Balance.
 
@@ -798,17 +893,17 @@ This section is written for a language model asked to produce a Tessarch mod. Fo
 
 - Output one JSON object, and nothing else when asked for the file alone. No comments, no trailing commas, double quotes only.
 - Top level: `format`, `api` (always `2`), `id`, `name`, `version`, `description`, then `content`, then `remove` and `textures` only if used.
-- Include only what changes. Never copy unchanged core values into a mod, except for the whole `rewards` array when changing any reward.
+- Include only what changes. Never copy unchanged core values into a mod, except for the whole `seasons` array when changing any season.
 - Images: inline data URLs (`data:image/png;base64,…` or `data:image/svg+xml,…`), or a zip described as a file list when the user wants files.
 
 ### Hard constraints
 
 1. Ids are lowercase `a-z`, `0-9`, `-` and `_`. Never reuse a core id unless the intent is to change that core thing.
-2. Every reference must resolve after merging: `startTech`, `startUnit`, unit `tech`, tech `requires`, action `tech`, `building`, `terrain`, `resource`, `need.*`, `upgrades[].to`, reward `effect.unit`, `perks.growth`, `freeTechs`, `startUnits`.
+2. Every reference must resolve after merging: `startTech`, `startUnit`, unit `tech`, tech `requires`, action `tech`, `building`, `terrain`, `resource`, `need.*`, `upgrades[].to`, mosaic words and `effect.unit`, reward `effect.unit`, `perks.growth`, `freeTechs`, `startUnits`.
 3. A new unit sets all of `name`, `hp`, `atk`, `def`, `mv`, `rng` and `cost` as numbers, plus `skills` (an array, possibly empty).
 4. A new tech sets `name`, a numeric `tier`, `requires` (an existing id or `null`) and `desc`.
 5. A new tribe sets `name`, a hex `color`, `climate.ground`, and `cities`. If its start tech harvests nothing, set `perks.growth` to a resource harvested by a tier-1 tech: `fruit` (cultivation), `game` (hunting) or `fish` (fishing).
-6. Use only the skill ids, art style options, reward effect keys, task checks and `need` keys listed in this document. Invented ones do nothing.
+6. Use only the skill ids, perk keys, art style options, mosaic, season and reward effect keys, task checks and `need` keys listed in this document. Invented ones do nothing.
 7. Arrays replace. To add one skill, write the unit's whole new `skills` list.
 8. Never remove `warrior`, `raft`, the five core terrains, or every tribe. When removing anything, also remove or repoint everything that refers to it.
 9. Colours are hex strings. Numbers are plain numbers, never strings.
@@ -818,18 +913,20 @@ This section is written for a language model asked to produce a Tessarch mod. Fo
 | Thing | Core range | Treat as a strong signal of imbalance |
 | --- | --- | --- |
 | Unit attack, defence | 0–5 | Above 5 on a unit costing under 10 |
-| Unit health | 5–40 | Above 20 for a trainable unit under 10 stars |
+| Unit health | 5–40 | Above 20 for a trainable unit under 10 tesserae |
 | Unit movement | 1–3 | Above 3 |
 | Unit cost | 2–20 | Under 2 |
 | Tech tier | 1–3 | A tier-1 tech that unlocks a unit stronger than a warrior |
-| Tribe start bonus | One of: a tech, a unit, or ±2 stars | Two or more bonuses stacked |
+| Tribe start bonus | One of: a tech, a unit, or ±3 tesserae | Two or more bonuses stacked |
+| Tribe power | One special perk, with `power` text that says plainly what it does | More than one, or a power with no drawback in play |
+| Mosaic | 2 or 3 tiles; +2 or +3 tesserae a turn, or one lasting bonus | +4 a turn, or a strong bonus from tier-1 buildings alone |
 
 A rough unit value is (atk + def + mv + hp / 5) / cost. Core trainable units sit between about 0.75 (shade) and 3.5 (warrior). Computer players train new units and research new techs without extra setup; they favour techs that harvest resources they own.
 
 ### Procedure
 
 1. Restate the request as a list of content to add, change and remove.
-2. Pick ids, then write `content` section by section: techs, then units, then buildings, then actions, then terrains and resources, then tribes.
+2. Pick ids, then write `content` section by section: techs, then units, then buildings, then actions, then terrains and resources, then mosaics and seasons, then tribes.
 3. Fill art with built-in styles first. Add `polys` only for a feature the styles cannot show.
 4. Run the self-check below, fix, and only then output.
 
@@ -839,5 +936,5 @@ A rough unit value is (atk + def + mv + hp / 5) / cost. Core trainable units sit
 - [ ] Every id referenced anywhere exists in core or in this mod, and none is removed by this mod.
 - [ ] New units have all seven required fields; new techs have `tier` and `requires`.
 - [ ] Every new tribe has a hex `color`, `climate.ground`, `cities`, and a growth path of at most one tier-1 tech.
-- [ ] No array accidentally drops core entries (`skills`, `rewards`, `cities`, `need.terrain`).
+- [ ] No array accidentally drops core entries (`skills`, `seasons`, `cities`, `need.terrain`).
 - [ ] The JSON parses.

@@ -38,26 +38,31 @@ const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'site', 'assets',
   await page.locator('.tbtn').first().click();
   await wait(400);
   await shot('tribes');
+  await page.locator('.sheet [aria-label="Close"]').first().click();
+  await page.locator('[aria-label="Back"]').first().click();
+  await click('Daily map');
+  await wait(500);
+  await shot('daily');
 
   // A game some turns in. Player 0 is ours; the computer has played everyone so far.
   await page.evaluate(() => {
     const S = T.newGame({ size: 14, map: 'continents', seed: 21, mode: 'conquest', players: ['solmere', 'vorn', 'ixara', 'frostmark'].map((t, i) => ({ tribe: t, kind: i ? 'ai' : 'human' })) });
-    let memo = {}, last = -1;
-    for (let k = 0; k < 6000 && S.turn < 13; k++) {
+    let memo = {}, last = -1; // up to the summer of the second year
+    for (let k = 0; k < 6000 && S.turn < 21; k++) {
       if (S.cur !== last) { memo = {}; last = S.cur; }
       const r = T.apply(S, T.aiNext(S, S.cur, memo));
       if (!r.ok) T.apply(S, { k: 'end', p: S.cur });
     }
     while (S.cur !== 0) T.apply(S, { k: 'end', p: S.cur });
     S.players[0].stars = 14;
-    // Lift the clouds around our cities and units, so the shot shows land rather than fog
+    // Turn the slabs around our cities and units, so the shot shows land
     for (const c of T.citiesOf(S, 0)) T.reveal(S, 0, c.x, c.y, 4);
     for (const u of T.unitsOf(S, 0)) T.reveal(S, 0, u.x, u.y, 3);
     T.Game.net = null; T.Game.start(S, [], {}); T.UI.enterGame();
-    const c = T.citiesOf(S, 0)[0];
+    const c = T.citiesOf(S, 0).sort((a, b) => Object.keys(b.mosaics).length - Object.keys(a.mosaics).length)[0];
     T.Render.centerOn(c.x, c.y);
   });
-  await wait(2800); // the "Turn 14" banner has gone by then
+  await wait(3800); // the turn banner has gone by then
   await shot('game');
 
   await page.evaluate(() => { const S = T.Game.S, c = T.citiesOf(S, 0)[0]; const u = T.unitAt(S, c.x, c.y);
@@ -72,6 +77,11 @@ const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'site', 'assets',
   await page.evaluate(() => { const S = T.Game.S, c = T.citiesOf(S, 0)[0]; if (!document.querySelector('#panel .chip')) T.UI.onTap(c.x, c.y); });
   await wait(500);
   await shot('city');
+
+  await page.locator('.chip', { hasText: 'Mosaics' }).click();
+  await wait(500);
+  await shot('mosaics');
+  await page.locator('.sheet [aria-label="Close"]').first().click();
 
   await page.evaluate(() => T.UI.showTech());
   await wait(500);
@@ -93,6 +103,11 @@ const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'site', 'assets',
   await wait(600);
   await shot('battle');
 
+  // The same land in winter, with the shallows frozen
+  await page.evaluate(() => { const S = T.Game.S; S.turn = 28; T.UI.onTap(-1, -1); T.UI.refresh(); const water = S.tiles.filter(t => t.t === 'shallow' && S.players[0].explored[T.idx(S, t.x, t.y)]); const near = c => water.filter(t => Math.max(Math.abs(t.x - c.x), Math.abs(t.y - c.y)) < 4).length; const c = T.citiesOf(S, 0).sort((a, b) => near(b) - near(a))[0]; T.Render.centerOn(c.x, c.y); });
+  await wait(600);
+  await shot('winter');
+
   await page.evaluate(async () => { await T.Game.leave(); T.UI.hideHud(); await T.UI.showMenu(); });
   await click('Map editor');
   await wait(300);
@@ -113,7 +128,7 @@ const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'site', 'assets',
       g.drawImage(img, 20 + i * 305, 20, 285, 600);
     }
     return c.toDataURL('image/webp', 0.86);
-  }, ['title', 'city', 'tech', 'battle'].map(n => shots[n].toString('base64')));
+  }, ['title', 'game', 'mosaics', 'winter'].map(n => shots[n].toString('base64')));
   fs.writeFileSync(path.join(OUT, 'card.webp'), Buffer.from(card.split(',')[1], 'base64'));
 
   // Site icons, from the app icon

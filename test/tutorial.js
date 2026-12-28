@@ -18,12 +18,11 @@ const URL = 'file://' + path.join(__dirname, '../dist/index.html');
     return p;
   };
   const click = (p, n) => p.getByRole('button', { name: n, exact: true }).first().click();
-  // Where the coach points: a lit button, the reward dialog, or a map tile in screen pixels
+  // Where the coach points: a lit button, or a map tile in screen pixels
   const pointer = p => p.evaluate(() => {
     const text = (document.querySelector('.coach p') || {}).textContent, step = (document.querySelector('.coach-top span') || {}).textContent;
     if (document.querySelector('.tutorial-end')) return { end: true };
     if (!text) return {};
-    if (document.querySelector('.sheet.reward')) return { text, step, css: '.sheet.reward .btn' };
     if (document.querySelector('.coached')) return { text, step, css: '.coached' };
     const q = T.Render.hint; if (!q) return { text, step };
     const cam = T.Render.cam, cv = document.querySelector('#map canvas').getBoundingClientRect();
@@ -56,10 +55,12 @@ const URL = 'file://' + path.join(__dirname, '../dist/index.html');
   check('title: a new player is offered the tutorial first', await p.locator('#menu .btn').first().textContent() === 'Play the tutorial');
   await click(p, 'Play the tutorial');
   const seen = await play(p, 'phone', true);
+  check('every lesson comes up', !!seen && ['Granary', 'train a second', 'Claim village', 'Tap Research', 'attack'].every(w => seen.some(t => t.includes(w))));
   if (seen) console.log(seen.map((t, i) => `   ${i + 1}. ${t}`).join('\n'));
   await p.screenshot({ path: out + '/tutorial-end.png' });
   await click(p, 'Keep playing');
-  check('after: the game goes on as a normal one', await p.evaluate(() => !T.Game.S.tutorial && !T.Game.S.over && T.Game.scripted(T.Game.S) === null) && await p.locator('.coach').count() === 0);
+  check('mosaic: the lesson builds one', await p.evaluate(() => !!T.citiesOf(T.Game.S, 0)[0].mosaics.granary));
+  check('after: the game goes on as a normal one', await p.evaluate(() => !T.Game.S.tutorial && T.Game.S.seasons && !T.Game.S.over && T.Game.scripted(T.Game.S) === null) && await p.locator('.coach').count() === 0);
   const foe = await p.evaluate(() => T.citiesOf(T.Game.S, 1).length + T.unitsOf(T.Game.S, 1).length);
   await click(p, 'End turn');
   await p.waitForFunction(() => T.Game.myTurn(), null, { timeout: 20000 });

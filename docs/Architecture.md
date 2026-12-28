@@ -14,9 +14,9 @@ Every source file is a plain script wrapped in a function. They share one global
 
 ### core
 
-- `rules.js`: `T.BASE`, the whole base game written as a mod. Tribes, units, techs, terrain, buildings, rewards and rule numbers are data here.
+- `rules.js`: `T.BASE`, the whole base game written as a mod. Tribes, units, techs, terrain, buildings, mosaics, seasons and rule numbers are data here.
 - `compat.js`: `T.Compat`, which translates mods and saves made for older versions.
-- `engine.js`: `T.buildDB` merges mods into `T.db`. `T.newGame` makes a game. `T.check` and `T.apply` validate and perform an action. Also map generation, movement, combat and scoring.
+- `engine.js`: `T.buildDB` merges mods into `T.db`. `T.newGame` makes a game. `T.check` and `T.apply` validate and perform an action. Also map generation, movement, combat, seasons, mosaics and scoring. `T.mosaicPlans` lists what a city could still complete; the interface shows it and the computer players build from it.
 - `ai.js`: `T.aiNext` returns the next action for a computer player.
 
 ### client
@@ -31,6 +31,7 @@ Every source file is a plain script wrapped in a function. They share one global
 ### ui
 
 - `tutorial.js`: `T.Tutorial`. The tutorial is a normal game with `S.tutorial` set. Its steps are a list; each looks at the game to decide whether it is done, so the order a player does things in doesn't matter. While it runs, `G.scripted` makes the rival pass its turns, and the scout for the fighting lesson is placed directly in the state, which is the one exception to the rule that only `T.apply` changes a game.
+- `daily.js`: `T.Daily`, the daily map. A day's map, tribe and rivals all come from its date, so there is no server. The game is a normal one with `S.daily` set to the date. Results go in the link as plain text and are checked for shape, not for honesty. Changing the rules, the map generator or the computer players changes what a date produces, so the link carries the version and says when it differs.
 - `updates.js`: `T.Updates`, the app's update popup and check.
 - `kit.js`: `T.UIkit`, the helpers every screen uses: `h` for elements, `btn`, `sheet`, `toast`, file save and pick.
 - `menus.js`, `hud.js`, `modscreens.js`, `multiplayer.js`, `guide.js`, `editor.js`: one area each. Each adds its public functions to `T.UI`.
@@ -44,7 +45,7 @@ Random numbers come from a seeded generator stored inside `S`. So the same state
 
 ## Multiplayer
 
-One device hosts and holds the true state. A guest sends the action it wants. The host checks it, applies it and sends it to everyone, and each guest applies the same action to its own copy. Hashes are compared as play goes on, and a guest that differs is sent the full state again.
+One device hosts and holds the true state. A guest sends the action it wants. The host checks it, applies it and sends it to everyone, and each guest applies the same action to its own copy. Every device works out the rules for itself, so the host only lets in guests on its own version. Hashes are compared as play goes on, and a guest that differs is sent the full state again.
 
 There are four ways to connect, all behind the same connection interface in `net.js`:
 
@@ -55,7 +56,7 @@ There are four ways to connect, all behind the same connection interface in `net
 
 ## Storage
 
-`T.Store` wraps IndexedDB and falls back to localStorage. Keys: `mods`, `packs`, `saves`, `save:<id>`, `maps`, `map:<id>`. Sound and tip preferences are in localStorage under `tessarch.feel`.
+`T.Store` wraps IndexedDB and falls back to localStorage. Keys: `mods`, `packs`, `saves`, `save:<id>`, `maps`, `map:<id>`, `daily` (results by date), `shareName`. Sound and tip preferences are in localStorage under `tessarch.feel`.
 
 ## File formats
 

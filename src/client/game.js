@@ -5,7 +5,7 @@
     S: null, mods: [], net: null, memo: {}, seq: 0, gameId: null, lastCurHuman: 0,
   };
 
-  G.ui = { refresh() {}, toast() {}, handoff() {}, over() {}, fallen() {}, reward() {}, ruin() {}, netStatus() {} };
+  G.ui = { refresh() {}, toast() {}, handoff() {}, over() {}, fallen() {}, reward() {}, ruin() {}, netStatus() {}, mosaic() {} };
 
   // ---------- Who plays here ----------
   G.isLocal = function (p) {
@@ -29,7 +29,7 @@
     G.gameId = opts.gameId || S.gameId || ('g' + Date.now().toString(36));
     S.gameId = G.gameId;
     R.S = S; R.demo = false;
-    R.sel = R.reach = R.targets = R.hint = null;
+    R.sel = R.reach = R.targets = R.hint = R.plan = null;
     R.fx = []; R.unitAnim = {};
     const firstLocal = S.players.find(p => G.isLocal(p.id) && p.alive);
     R.viewer = G.isLocal(S.cur) ? S.cur : (firstLocal ? firstLocal.id : 0);
@@ -166,7 +166,7 @@
   function stripEnabled(m) { const c = { ...m }; delete c.enabled; return c; }
   function saveTitle() {
     const S = G.S, me = S.players[R.viewer];
-    return S.tutorial ? 'Tutorial' : `${me.name}, turn ${S.turn + 1}`;
+    return S.tutorial ? 'Tutorial' : S.daily ? `Daily map, ${T.dailyLabel(S.daily)}, turn ${S.turn + 1}` : `${me.name}, turn ${S.turn + 1}`;
   }
 
   G.autosave = async function () {
@@ -228,7 +228,7 @@
       closers: [],
       close() { for (const c of this.conns) { try { c.close(); } catch (e) { /* closed */ } } for (const f of this.closers) { try { f(); } catch (e) { /* closed */ } } },
       broadcastLobby() {
-        const view = { type: 'lobby', seats: this.lobby.map(s => ({ kind: s.kind, tribe: s.tribe, name: s.name, conn: undefined })), map: settings.map, size: settings.size, mode: settings.mode, fromSave: !!settings.save };
+        const view = { type: 'lobby', v: T.VERSION, seats: this.lobby.map(s => ({ kind: s.kind, tribe: s.tribe, name: s.name, conn: undefined })), map: settings.map, size: settings.size, mode: settings.mode, fromSave: !!settings.save };
         for (const c of this.conns) c.send({ ...view, you: this.lobby.findIndex(s => s.conn === c) });
         G.ui.netStatus();
       },
@@ -244,6 +244,12 @@
   function hostMessage(L, m, c) {
     switch (m.type) {
       case 'hello': {
+        // Both sides work out the rules themselves, so they have to be on the same version
+        if (m.v !== T.VERSION) {
+          c.send({ type: 'full', text: `The host has Tessarch ${T.VERSION} and you have ${m.v || 'an older version'}. Everyone needs the same version. Update the app or reload the page, then join again.` });
+          G.ui.toast(`${String(m.name || 'Someone').slice(0, 20)} could not join: they have Tessarch ${m.v ? String(m.v).slice(0, 12) : 'an older version'} and you have ${T.VERSION}.`);
+          return;
+        }
         // A returning player takes back the seat with their name when the game is running
         if (G.S) {
           // Someone who reloaded can be back before their old link is noticed as gone. The newer
@@ -289,7 +295,7 @@
         break;
       case 'ping': {
         // Guests report in now and then, which also repairs anything a lossy link dropped
-        if (!G.S) { if (!L.lobby.some(s => s.conn === c)) hostMessage(L, { type: 'hello', name: m.name, tribe: m.tribe }, c); else L.broadcastLobby(); break; }
+        if (!G.S) { if (!L.lobby.some(s => s.conn === c)) { if (m.v === T.VERSION) hostMessage(L, { type: 'hello', v: m.v, name: m.name, tribe: m.tribe }, c); } else L.broadcastLobby(); break; }
         const seat = Object.keys(L.seats).find(k => L.seats[k] === c);
         if (!m.have && seat !== undefined) c.send({ type: 'start', state: G.S, mods: G.mods.map(stripEnabled), seat: +seat, seq: G.seq });
         else if (m.have && m.seq < G.seq) { L.behind = L.behind || new Map(); if (L.behind.get(c) === m.seq) c.send({ type: 'state', state: G.S, seq: G.seq }); L.behind.set(c, m.seq); }
@@ -326,7 +332,7 @@
     } else {
       S = T.newGame({
         layout: set.layout || undefined,
-        size: set.size, map: set.map, mode: set.mode, seed: (Math.random() * 2 ** 31) | 0,
+        size: set.size, map: set.map, mode: set.mode, seasons: set.seasons, seed: (Math.random() * 2 ** 31) | 0,
         players: L.lobby.filter(s => s.kind !== 'closed').map((s, i) => ({
           name: s.name || T.db.tribes[s.tribe].name, tribe: s.tribe,
           kind: s.kind === 'ai' || s.kind === 'open' ? 'ai' : 'human', difficulty: set.difficulty,
@@ -355,10 +361,10 @@
     G.net = net;
     conn.onmsg = (m) => guestMessage(net, m);
     conn.onclose = () => { G.ui.netLost(); };
-    conn.send({ type: 'hello', name, tribe });
+    conn.send({ type: 'hello', v: T.VERSION, name, tribe });
     net.ping = setInterval(() => {
       if (!conn.open) return;
-      conn.send({ type: 'ping', have: !!G.S, seq: G.seq, name, tribe });
+      conn.send({ type: 'ping', v: T.VERSION, have: !!G.S, seq: G.seq, name, tribe });
     }, 6000);
     const close0 = net.close;
     net.close = () => { clearInterval(net.ping); close0(); };
@@ -367,7 +373,9 @@
 
   async function guestMessage(net, m) {
     switch (m.type) {
-      case 'lobby': net.lobby = m; G.ui.netStatus(); break;
+      case 'lobby':
+        if (m.v !== T.VERSION) { G.ui.netFull(`The host has ${m.v ? 'Tessarch ' + m.v : 'an older version of Tessarch'} and you have ${T.VERSION}. Everyone needs the same version.`); break; }
+        net.lobby = m; G.ui.netStatus(); break;
       case 'full': G.ui.netFull(m.text); break;
       case 'rej': G.ui.toast(m.err); G.ui.refresh(); G.tick(); break;
       case 'start':

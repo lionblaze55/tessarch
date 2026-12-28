@@ -1,14 +1,15 @@
 # Tessarch wiki
 
 Tessarch is a turn-based 4X strategy game for Android and the browser. You start with one city and one unit on a
-small low-poly map, and from there you explore, grow your cities, research technology and deal with the other tribes.
+small mosaic map, and from there you explore, arrange buildings into patterns, research technology and deal with the
+other tribes.
 A game takes about half an hour.
 
 ## Playing
 
 - [Getting started](Getting-started.md): installing and the first few turns
 - [How to play](How-to-play.md): the rules, and a few tips
-- [Tribes](Tribes.md): all nine, and what each starts with
+- [Tribes](Tribes.md): all nine, what each starts with and the rule it breaks
 - [Units](Units.md): stats and skills
 - [Multiplayer](Multiplayer.md): one phone, local Wi-Fi or a relay
 - [Map editor](Map-editor.md)

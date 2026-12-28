@@ -13,7 +13,8 @@
 | **Knight** | 8 | 10 | 3.5 | 1 | 3 | 1 | charge, rampage, garrison | Heraldry |
 | **Mender** | 5 | 10 | 0 | 1 | 1 | 1 | mend, sway, unwieldy | Scholarship |
 | **Shade** | 6 | 5 | 1 | 0.5 | 2 | 1 | stealth, pathfinder, slip, farsight, charge, withdraw | Subterfuge |
-| **Giant** | 20 | 40 | 5 | 4 | 1 | 1 | – | City reward |
+| **Caravan** | 5 | 15 | 0 | 1 | 2 | 1 | – | Zephari |
+| **Giant** | 20 | 40 | 5 | 4 | 1 | 1 | – | Titan foundry |
 | **Raft** | – | cargo | 0 | 1 | 2 | 1 | transport, seaborne | Fishing |
 | **Longship** | 5 | cargo | 2 | 2 | 3 | 2 | transport, seaborne, charge | Sailing |
 | **Warship** | 15 | cargo | 4 | 3 | 3 | 2 | transport, seaborne, blast | Navigation |

@@ -43,7 +43,8 @@
     app().append(h('div', { id: 'toasts' }));
     await M.load();
     if (/^#(join|room)=/.test(location.hash)) { await M.applyAll(); await UI.showMulti(); }
-    else await UI.showMenu();
+    else { await UI.showMenu(); T.Daily.fromLink(); }
+    addEventListener('hashchange', () => { if (!G.S) T.Daily.fromLink(); });
     // Android's Back button (MainActivity.kt asks this): close the top dialog, else open the game menu.
     // Returning false lets Android put the app in the background.
     globalThis.__back = () => {
