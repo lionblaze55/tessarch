@@ -7,6 +7,7 @@
 
   function bestTarget(S, u, aggr) {
     let best = null, bs = 0.1;
+    const grand = grandTargets(S, u.o);
     for (const v of T.targets(S, u)) {
       const d = T.unitDef(S, u.o, u.t);
       if (d.skills.includes('sway')) { const s = value(S, v) * 2; if (s > bs) { bs = s; best = v; } continue; }
@@ -17,10 +18,28 @@
       s -= (f.ret / u.max) * value(S, u) * 0.8;
       const t = T.tile(S, v.x, v.y);
       if (t.city) s += 2;
+      if (grand.has(T.idx(S, v.x, v.y))) s += 6; // standing on what has to be broken
       if (s > bs) { bs = s; best = v; }
     }
     return best;
   }
+
+  /* Rivals' keystones: tile -> how much it matters to break one. A finished Grand Mosaic is the most
+     urgent thing on the map, and more so with every turn. */
+  function grandTargets(S, p) {
+    const out = new Map();
+    if (!S.grand) return out;
+    for (const q of S.players) {
+      if (q.id === p || !q.alive) continue;
+      const g = T.grandState(S, q.id);
+      if (!g || !g.stones.length) continue;
+      const w = g.done && S.mode !== 'renown' ? 34 + (T.db.rules.grand.hold - g.left) * 4 : 10 + g.stones.length * 3;
+      for (const [x, y] of g.stones) out.set(T.idx(S, x, y), w);
+      out.set(T.idx(S, g.city.x, g.city.y), w);
+    }
+    return out;
+  }
+  const isRanged = d => d.rng > 1 && !d.naval;
 
   // Goal tiles this unit should head for, with weights
   function goals(S, u) {
@@ -33,8 +52,12 @@
       else if (t.ruin) out.push({ x: t.x, y: t.y, w: 14 });
     }
     for (const v of Object.values(S.units)) {
-      if (v.o !== p && T.unitVisible(S, p, v)) out.push({ x: v.x, y: v.y, w: 8, enemy: true });
+      if (v.o !== p && T.unitVisible(S, p, v)) out.push({ x: v.x, y: v.y, w: isRanged(d) ? 11 : 8, enemy: v, keep: isRanged(d) ? d.rng : 0 });
     }
+    for (const [i, w] of grandTargets(S, p)) if (pl.explored[i]) out.push({ x: i % S.size, y: Math.floor(i / S.size), w });
+    // Someone building a Grand Mosaic keeps part of the army at home
+    const mine = T.grandState(S, p);
+    if (mine && mine.stones.length && (+u.id.slice(1)) % 2) out.push({ x: mine.city.x, y: mine.city.y, w: mine.done ? 30 : 18, guard: true });
     // The frontier of the fog
     if (!out.length || d.mv >= 2 || T.hasSkill(S, u, 'farsight') || Object.keys(S.units).length < 6) {
       const n = S.size;
@@ -51,8 +74,17 @@
     const t = T.tile(S, x, y);
     for (const g of gs) {
       const d = T.dist(x, y, g.x, g.y);
-      s = Math.max(s, g.w - d * 1.6);
+      // Archers and siege stop where they can shoot; guards only need to be near
+      s = Math.max(s, g.w - (g.keep ? Math.abs(d - g.keep) : g.guard ? Math.max(0, d - 2) : d) * 1.6);
     }
+    // Weak units stay out of reach of strong ones
+    const me = T.unitDef(S, u.o, u.t);
+    if (me.def <= 1 && !me.naval && !t.city) {
+      let harm = 0;
+      for (const g of gs) if (g.enemy) { const e = T.unitDef(S, g.enemy.o, g.enemy.t), d = T.dist(x, y, g.x, g.y); if (d <= e.rng + (me.rng > 1 ? e.mv : 0)) harm += e.atk * (g.enemy.hp / g.enemy.max); }
+      s -= Math.min(6, harm) * (me.rng > 1 ? 0.8 : 0.4);
+    }
+    if (t.b === 'keystone' && t.o && S.cities[t.o] && S.cities[t.o].o !== u.o) s += 14;
     if (t.village) s += 30;
     if (t.city && S.cities[t.city].o !== u.o) s += 28;
     if (t.ruin) s += 12;
@@ -138,8 +170,71 @@
   // How much a mosaic is worth to a city, in tesserae more or less
   function mosaicWorth(S, c, id) {
     const e = T.db.mosaics[id].effect || {}, first = !(c.earned || {})[id];
-    return (e.income || 0) * 2.4 + (e.walls && !T.walled(S, c) ? 1.6 : 0) + (e.veteran ? 3 : 0) + (e.heal ? 0.6 : 0) + (e.park || 0) * (S.mode === 'renown' ? 3 : 0.4)
+    const list = T.season(S) ? T.db.seasons : [], year = list.reduce((n, q) => n + q.turns, 0);
+    const pay = (e.income || 0) * (year ? list.reduce((n, q) => n + q.turns * T.mosaicSeason(S, id, q.id), 0) / year : 1);
+    const m = T.db.mosaics[id], fresh = S.grand && !T.mosaicKinds(S, c.o).includes(id);
+    return pay * 2.4 + (m.tribe ? 6 : 0) + (fresh ? 1.5 : 0) + (e.walls && !T.walled(S, c) ? 1.6 : 0) + (e.veteran ? 3 : 0) + (e.heal ? 0.6 : 0) + (e.park || 0) * (S.mode === 'renown' ? 3 : 0.4)
       + (first ? (e.pop || 0) * 0.8 + (e.stars || 0) * 0.7 + (e.unit ? 7 : 0) : 0);
+  }
+
+  /* The army a computer player wants: a front line, shooters behind it, a few fast units and some siege.
+     Picks what to train in this city, or null to wait and save. */
+  const ROLES = { front: 0.42, shoot: 0.27, fast: 0.18, siege: 0.13 };
+  const roleOf = d => (d.skills.includes('mend') || d.atk < 1 || d.hp < 8 ? 'other' : d.rng > 2 ? 'siege' : d.rng > 1 ? 'shoot' : d.mv > 1 ? 'fast' : 'front');
+  function pickUnit(S, p, c, units, list, threat) {
+    const pl = S.players[p], have = { front: 0, shoot: 0, fast: 0, siege: 0, other: 0 };
+    for (const u of units) have[roleOf(T.unitDef(S, p, u.cargo || u.t))]++;
+    const fighters = Math.max(1, units.length - have.other), room = T.unitCap(S, c) - T.supported(S, c);
+    // Money counts for less the more there is, and places in the city count for more the fewer are left
+    const rich = Math.min(1, pl.stars / 40);
+    let best = null, bv = 0;
+    for (const [id, d] of list) {
+      const cost = T.trainCost(S, c, id), role = roleOf(d);
+      let v;
+      if (role === 'other') {
+        if (!(d.skills.includes('mend') && units.length >= 7 && !have.other)) continue;
+        v = 3;
+      } else {
+        const power = (d.atk * 1.2 + d.def * 0.9) * (0.45 + d.hp / 18) + (d.rng - 1) * 1.6 + (d.mv - 1) * 1.1 + (d.skills.includes('rampage') ? 1.2 : 0);
+        v = power / Math.pow(cost + 1.5, 0.75 - rich * 0.55 - (room <= 1 ? 0.12 : 0));
+        v *= 1 + (ROLES[role] - have[role] / fighters) * 1.6;
+        if (threat) v *= role === 'front' ? 1 + d.def * 0.15 : role === 'siege' ? 0.4 : 1;
+        if (S.turn < 8 && role !== 'fast' && cost > 3) v *= 0.6; // villages first
+      }
+      v *= 0.92 + T.rnd({ rng: (S.turn * 131 + c.x * 17 + c.y * 5 + cost * 71 + id.length) | 0 }) * 0.16;
+      if (v > bv) { bv = v; best = { id, cost }; }
+    }
+    return best;
+  }
+
+  /* Working towards the Grand Mosaic: the next keystone, or true while saving up for one, or null.
+     The stones go where they do the least damage to what is there. */
+  function grandStep(S, p, units) {
+    const g = T.grandState(S, p), pl = S.players[p];
+    if (!g || g.done || !T.db.actions.keystone) return null;
+    const late = { easy: 40, normal: 28, hard: 22, crazy: 18 }[pl.difficulty] || 28;
+    if (!g.stones.length && (g.kinds < T.db.rules.grand.kinds || S.turn < late || units.length < 5 || T.income(S, p) < 12)) return null;
+    let best = null;
+    for (const shape of T.db.mosaicShapes[g.id]) {
+      const city = shape.find(q => q[2] === 'city'), todo = [];
+      let v = 0;
+      for (const [dx, dy, w] of shape) {
+        if (w === 'city') continue;
+        const x = g.city.x + dx - city[0], y = g.city.y + dy - city[1];
+        if (!T.inb(S, x, y)) { v = 1e9; break; }
+        const t = T.tile(S, x, y);
+        if (t.o !== g.city.id || t.village) { v = 1e9; break; }
+        if (t.b === w) continue;
+        const u = T.unitAt(S, x, y);
+        v += 10 + (t.b ? 3 : 0) + (Object.values(g.city.mosaics).some(cells => cells.includes(T.idx(S, x, y))) ? 4 : 0);
+        todo.push({ x, y, bad: (u && u.o !== p ? 9 : 0) + (t.b ? 1 : 0) });
+      }
+      if (v < 1e9 && (!best || v < best.v)) best = { v, todo };
+    }
+    if (!best || !best.todo.length) return null;
+    best.todo.sort((a, b) => a.bad - b.bad);
+    const q = best.todo.find(w => !T.actionBlock(S, p, w.x, w.y, 'keystone'));
+    return q ? { k: 'act', p, x: q.x, y: q.y, id: 'keystone' } : true;
   }
 
   function aiEconomy(S, p, memo) {
@@ -148,12 +243,15 @@
     const units = T.unitsOf(S, p);
     const d = pl.difficulty;
 
+    // The way to win comes first, once it is within reach
+    const goal = grandStep(S, p, units);
+    if (goal && goal.k) return goal;
     // Tile improvements, best population for the money first
     let best = null, bv = 0;
     for (const t of S.tiles) {
       if (!t.o || !S.cities[t.o] || S.cities[t.o].o !== p) continue;
       for (const { id, def, block } of T.tileActions(S, p, t.x, t.y)) {
-        if (block || def.need.hasBuilding) continue;
+        if (block || def.need.hasBuilding || def.need.grand) continue;
         let v = 0;
         const pop = def.pop || 0;
         if (pop) v = pop / Math.max(1, def.cost || 1);
@@ -180,12 +278,14 @@
     const wantedTech = {};
     for (const q of plans) {
       const worth = mosaicWorth(S, q.c, q.id), v = worth / (q.cost + q.techs.length * 9 + 2);
-      if (q.techs.length === 1) wantedTech[q.techs[0]] = Math.max(wantedTech[q.techs[0]] || 0, worth * 0.8);
+      if (q.techs.length === 1) wantedTech[q.techs[0]] = Math.max(wantedTech[q.techs[0]] || 0, worth * (T.db.mosaics[q.id].tribe ? 1.6 : 0.8));
+      else if (q.techs.length === 2 && T.db.mosaics[q.id].tribe) for (const w of q.techs) wantedTech[w] = Math.max(wantedTech[w] || 0, worth * 0.8);
       if (q.techs.length || v <= bv) continue;
       const step = q.steps.find(w => !T.actionBlock(S, p, w.x, w.y, w.id));
       if (step) { bv = v; best = { k: 'act', p, x: step.x, y: step.y, id: step.id }; }
     }
-    const reserve = units.length < cities.length * 2 ? 3 : 0;
+    const saving = goal && pl.laid !== S.turn ? T.db.actions.keystone.cost : 0;
+    const reserve = saving || (units.length < cities.length * 2 ? 3 : 0);
     if (best && (T.actionDef(S, p, best.id).cost || 0) <= pl.stars - reserve) {
       delete memo.plans[T.tile(S, best.x, best.y).o];
       if (T.db.actions[best.id].building === 'port') memo.port = true;
@@ -223,15 +323,30 @@
       if (v > tv) { tv = v; tb = id; }
     }
     const army = units.length, wantArmy = Math.max(2, cities.length * (d === 'easy' ? 1.2 : 2) * (T.perk(S, p, 'bounty') ? 1.3 : 1));
-    if (tb && (army >= wantArmy * 0.6 || pl.stars > 12) && (tv > 0.03 || pl.stars > 40)) return { k: 'tech', p, id: tb };
+    if (tb && T.techCost(S, p, tb) + saving <= pl.stars && (army >= wantArmy * 0.6 || pl.stars > 12) && (tv > 0.03 || pl.stars > 40)) return { k: 'tech', p, id: tb };
 
     // Training
-    const train = T.trainable(S, p).map(id => [id, T.unitDef(S, p, id)]);
+    const list = T.trainable(S, p).map(id => [id, T.unitDef(S, p, id)]);
     if (army < wantArmy + Math.floor(S.turn / 4)) {
-      const opts = train.filter(([, q]) => q.cost <= pl.stars).sort((a, b) => (b[1].atk + b[1].def + b[1].mv) / Math.sqrt(b[1].cost + 1) - (a[1].atk + a[1].def + a[1].mv) / Math.sqrt(a[1].cost + 1));
-      for (const c of cities) {
-        for (const [id] of opts) if (!T.trainBlock(S, c, id)) return { k: 'train', p, c: c.id, t: id };
+      const foes = Object.values(S.units).filter(u => u.o !== p && T.unitVisible(S, p, u) && T.unitDef(S, u.o, u.t).atk > 0);
+      const danger = c => foes.filter(u => T.dist(u.x, u.y, c.x, c.y) <= 3).length;
+      for (const c of [...cities].sort((a, b) => danger(b) - danger(a))) {
+        const free = list.filter(([id]) => { const b = T.trainBlock(S, c, id); return !b || b === 'Not enough tesserae'; });
+        const threat = danger(c) > 0, q = free.length && pickUnit(S, p, c, units, free, threat);
+        if (!q) continue;
+        if (q.cost + (threat ? 0 : saving) <= pl.stars) return { k: 'train', p, c: c.id, t: q.id };
+        // Worth waiting a turn for, unless the city needs somebody now
+        if (!threat && army >= wantArmy * 0.7 && q.cost <= pl.stars + T.income(S, p)) continue;
+        const now = pickUnit(S, p, c, units, free.filter(([id]) => T.trainCost(S, c, id) + (threat ? 0 : saving) <= pl.stars), threat);
+        if (now) return { k: 'train', p, c: c.id, t: now.id };
       }
+    }
+    // With money to burn and no room left, the weakest at home make way for something better
+    if (pl.techs.devotion && pl.stars > 30 + saving && !memo.retired && !T.check(S, { k: 'end', p })) {
+      const old = units.filter(u => u.t === 'warrior' && !u.vet && u.home && S.cities[u.home] && T.supported(S, S.cities[u.home]) >= T.unitCap(S, S.cities[u.home]) && list.some(([, d]) => d.cost >= 5 && d.atk >= 3));
+      const near = u => { const t = T.tile(S, u.x, u.y); return t.o && S.cities[t.o] && S.cities[t.o].o === p; };
+      const u = old.find(near);
+      if (u) { memo.retired = true; return { k: 'disband', p, u: u.id }; }
     }
     return null;
   }

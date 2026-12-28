@@ -241,7 +241,7 @@
       v: 1, size, seed: (opts.seed >>> 0) || 1, rng: (opts.seed >>> 0) || 1,
       tiles: [], cities: {}, units: {}, players: [], turn: 0, cur: 0, nextId: 1,
       mode: opts.mode || 'conquest', maxTurns: opts.maxTurns || db.rules.renownTurns,
-      mapType: L ? 'custom' : (opts.map || 'continents'), mapName: L ? (L.name || 'Custom map') : undefined, seasons: opts.seasons !== false, over: null, log: [], difficulty: opts.difficulty || 'normal',
+      mapType: L ? 'custom' : (opts.map || 'continents'), mapName: L ? (L.name || 'Custom map') : undefined, seasons: opts.seasons !== false, grand: opts.grand !== false, over: null, log: [], difficulty: opts.difficulty || 'normal',
     };
     const n = opts.players.length;
     opts.players.forEach((pl, i) => {
@@ -428,7 +428,10 @@
         have++;
       }
     });
+    if (help) for (const c of Object.values(S.cities)) prepare(S, c);
     for (const p of S.players) p.score = T.score(S, p.id);
+    S.hist = { o: '.'.repeat(S.tiles.length), d: [], e: [] };
+    record(S);
     S.startedAt = opts.startedAt || 0;
     return S;
   };
@@ -439,6 +442,22 @@
     for (const nm of names) if (!used.includes(nm)) return nm;
     return names[0] + ' ' + (used.length + 1);
   }
+
+  // ---------- History ----------
+  /* What the replay at the end of a game needs: S.hist.d has one entry for each turn, a list of
+     [tile, owner, tile, owner, ...] that changed hands (owner -1 is nobody), and S.hist.e the events worth
+     a caption, as [turn, kind, player, name, tile]. `o` is the last picture, one character a tile. */
+  const mark = (S, t) => { const c = t.o && S.cities[t.o]; return c ? String.fromCharCode(97 + c.o) : '.'; };
+  function record(S) {
+    const H = S.hist;
+    if (!H) return; // a save from before 2.1
+    const now = S.tiles.map(t => mark(S, t)).join(''), d = [];
+    for (let i = 0; i < now.length; i++) if (now[i] !== H.o[i]) d.push(i, now[i] === '.' ? -1 : now.charCodeAt(i) - 97);
+    while (H.d.length < S.turn) H.d.push([]);
+    H.d[S.turn] = (H.d[S.turn] || []).concat(d);
+    H.o = now;
+  }
+  function note(S, kind, p, name, x, y) { if (S.hist) S.hist.e.push([S.turn, kind, p, name || '', idx(S, x || 0, y || 0)]); }
 
   // ---------- Seasons ----------
   /* The season on a given turn (now, by default): its data plus `left`, the turns until the next one,
@@ -461,6 +480,7 @@
 
   // Runs whenever the turn number goes up
   function newRound(S, ev) {
+    record(S);
     const before = T.season(S, S.turn - 1), now = T.season(S);
     if (now && before && now.id !== before.id) {
       if (before.effect.flood) for (const t of S.tiles) {
@@ -522,9 +542,59 @@
     return out;
   }
   const landOf = (S, c) => S.tiles.filter(t => t.o === c.id);
+  // Can this city have this mosaic at all? Tribes have patterns of their own, and the Grand Mosaic is for capitals.
+  T.mosaicFor = function (S, c, id) {
+    const m = T.db.mosaics[id];
+    if (!m) return false;
+    if (m.tribe && ![].concat(m.tribe).includes(S.players[c.o].tribe)) return false;
+    return !m.grand || (!!S.grand && T.isCapitalOf(S, c));
+  };
+  // What a season does to a mosaic's income: 2 is double, 0 is nothing
+  T.mosaicSeason = function (S, id, season) {
+    const q = season || (T.season(S) || {}).id, m = (T.db.mosaics[id] || {}).season;
+    return q && m && m[q] !== undefined ? m[q] : 1;
+  };
+  // What a mosaic does, in words. The seasons part comes from its data, and is left out of games without seasons.
+  T.mosaicText = function (id, S) {
+    const m = T.db.mosaics[id], out = [m.desc];
+    if (!S || S.seasons) for (const q of T.db.seasons) {
+      const n = (m.season || {})[q.id];
+      if (n !== undefined && n !== 1) out.push(`${n === 0 ? 'Pays nothing' : n === 2 ? 'Pays double' : n === 3 ? 'Pays triple' : 'Pays ' + n + ' times as much'} in ${q.name.toLowerCase()}`);
+    }
+    return out.filter(Boolean).join('. ');
+  };
+  // The strongest such effect a tribe has in any of its cities
+  T.tribeEffect = (S, p, key) => {
+    let best = 0;
+    for (const c of T.citiesOf(S, p)) for (const id of Object.keys(c.mosaics || {})) { const v = ((T.db.mosaics[id] || {}).effect || {})[key]; if (v && +v > best) best = +v; }
+    return best;
+  };
+
+  // ---------- The Grand Mosaic ----------
+  T.grandId = () => T.db.mosaicIds.find(id => T.db.mosaics[id].grand) || null;
+  // The different mosaics a tribe has standing
+  T.mosaicKinds = (S, p) => [...new Set(T.citiesOf(S, p).flatMap(c => Object.keys(c.mosaics || {})))].filter(id => T.db.mosaics[id] && !T.db.mosaics[id].grand);
+  const capitalOf = (S, p) => T.citiesOf(S, p).find(c => T.isCapitalOf(S, c));
+  /* Where a tribe stands with it: { city, stones, kinds, done, left }, or null for a tribe without its
+     capital and for games without it. `left` counts down the turns until it wins. */
+  T.grandState = function (S, p) {
+    const id = T.grandId(), c = id && S.grand && S.players[p].alive && capitalOf(S, p);
+    if (!c) return null;
+    const done = !!(c.mosaics || {})[id];
+    return {
+      id, city: c, done, kinds: T.mosaicKinds(S, p).length,
+      stones: neighbors(S, c.x, c.y).filter(([x, y]) => tile(S, x, y).b === 'keystone' && tile(S, x, y).o === c.id),
+      left: done && S.players[p].grand !== undefined ? Math.max(0, S.players[p].grand + T.db.rules.grand.hold - S.turn) : null,
+    };
+  };
+  function checkGrand(S, p, ev) {
+    const pl = S.players[p], g = T.grandState(S, p);
+    if (g && g.done && pl.grand === undefined) { pl.grand = S.turn; note(S, 'grand', p, '', g.city.x, g.city.y); ev.push({ type: 'grand', p, x: g.city.x, y: g.city.y, left: T.db.rules.grand.hold }); }
+    else if ((!g || !g.done) && pl.grand !== undefined) { delete pl.grand; note(S, 'grandlost', p); ev.push({ type: 'grandlost', p }); }
+  }
   T.mosaicEffect = (S, c, key) => {
     let n = 0;
-    for (const id of Object.keys(c.mosaics || {})) { const v = ((T.db.mosaics[id] || {}).effect || {})[key]; if (v) n += v === true ? 1 : v; }
+    for (const id of Object.keys(c.mosaics || {})) { const v = ((T.db.mosaics[id] || {}).effect || {})[key]; if (v) n += (v === true ? 1 : v) * (key === 'income' ? T.mosaicSeason(S, id) : 1); }
     return n;
   };
   T.walled = (S, c) => !!c.walls || !!T.mosaicEffect(S, c, 'walls');
@@ -535,12 +605,13 @@
     c.mosaics = c.mosaics || {}; c.earned = c.earned || {};
     const land = landOf(S, c);
     for (const id of Object.keys(c.mosaics)) {
+      if (!T.db.mosaics[id]) { delete c.mosaics[id]; continue; } // from an older version or a mod that is gone
       const set = new Set(c.mosaics[id]);
       const holds = (T.db.mosaicShapes[id] || []).some(shape => land.some(t => { const p = lay(S, c, shape, t.x, t.y); return p && p.every(([q, w]) => fits(S, c, q, w) && (w === 'city' || set.has(idx(S, q.x, q.y)))); }));
-      if (!holds) { delete c.mosaics[id]; ev.push({ type: 'mosaicbroken', id, city: c.id, x: c.x, y: c.y, o: c.o }); }
+      if (!holds || !T.mosaicFor(S, c, id)) { delete c.mosaics[id]; ev.push({ type: 'mosaicbroken', id, city: c.id, x: c.x, y: c.y, o: c.o }); }
     }
     for (const id of T.db.mosaicIds) {
-      if (c.mosaics[id]) continue;
+      if (c.mosaics[id] || !T.mosaicFor(S, c, id)) continue;
       const used = usedTiles(S, c);
       let hit = null;
       for (const shape of T.db.mosaicShapes[id]) {
@@ -557,6 +628,7 @@
       ev.push({ type: 'mosaic', id, city: c.id, x: c.x, y: c.y, o: c.o, first, cells: hit.map(([q]) => [q.x, q.y]) });
       if (first) applyReward(S, c, { effect: { pop: e.pop, stars: e.stars, unit: e.unit, border: e.border, survey: e.survey } }, ev);
     }
+    checkGrand(S, c.o, ev);
   }
 
   // The action that turns a tile into what a pattern asks for, if this tile allows it: { id, beside } or null.
@@ -592,7 +664,7 @@
     const weight = q => q.steps.length + q.techs.length * 1.5;
     const order = (a, b) => weight(a) - weight(b) || a.cost - b.cost;
     for (const id of T.db.mosaicIds) {
-      if ((c.mosaics || {})[id]) continue;
+      if ((c.mosaics || {})[id] || !T.mosaicFor(S, c, id)) continue;
       const found = [];
       for (const shape of T.db.mosaicShapes[id]) for (const t of land) {
         const steps = [];
@@ -616,6 +688,50 @@
     }
     return out.sort(order);
   };
+
+  /* Makes sure a capital has room for its tribe's own mosaic: picks the placing that changes the least and
+     turns its tiles into something the pattern can be built on. */
+  function prepare(S, c) {
+    if (!T.isCapitalOf(S, c)) return;
+    const gr = T.growthOf(T.tribeOf(S, c.o)) || {}, land = landOf(S, c);
+    for (const id of T.db.mosaicIds) {
+      if (!T.db.mosaics[id].tribe || !T.mosaicFor(S, c, id)) continue;
+      const base = what => {
+        const def = Object.keys(T.db.actions).map(a => T.actionDef(S, c.o, a)).find(a => (what === 'road' ? a.road : a.building === what)), need = (def || {}).need || {};
+        if (need.resource && T.db.resources[need.resource]) return { t: T.db.resources[need.resource].terrain, r: need.resource };
+        return { t: T.db.terrains[what] ? what : [].concat(need.terrain || 'field')[0], r: null };
+      };
+      let best = null;
+      for (const shape of T.db.mosaicShapes[id]) for (const t of land) {
+        const cells = lay(S, c, shape, t.x, t.y);
+        if (!cells) continue;
+        let v = 0;
+        for (const [q, w] of cells) {
+          if (w === 'city' || fits(S, c, q, w) || maker(S, c.o, q, w)) continue;
+          v += 1 + (q.r === gr.resource ? 20 : q.r ? 0.5 : 0) + (T.db.terrains[q.t].water ? 0.7 : 0);
+        }
+        if (!best || v < best.v) best = { v, cells };
+      }
+      if (best) for (const [q, w] of best.cells) {
+        if (w === 'city' || fits(S, c, q, w) || maker(S, c.o, q, w)) continue;
+        const b = base(w);
+        q.t = b.t; q.r = b.r; q.ruin = false;
+      }
+      // Nothing comes finished: a pattern made of landscape alone keeps at least three tiles to fill in
+      for (let guard = 0; guard < 8; guard++) {
+        let whole = null;
+        for (const shape of T.db.mosaicShapes[id]) for (const t of land) {
+          const cells = lay(S, c, shape, t.x, t.y);
+          if (!cells || cells.some(([, w]) => T.db.buildings[w] || w === 'road')) continue;
+          const have = cells.filter(([q, w]) => w !== 'city' && fits(S, c, q, w)).map(([q]) => q);
+          if (cells.length - 1 - have.length < 3 && have.length) whole = have;
+        }
+        if (!whole) break;
+        const q = whole.find(z => z.r !== gr.resource) || whole[0];
+        q.t = 'field'; q.r = null;
+      }
+    }
+  }
 
   function foundCity(S, x, y, owner, capital) {
     const t = tile(S, x, y);
@@ -782,6 +898,7 @@
     if (u.moved && !(u.attacked && hasSkill(S, u, 'withdraw') && u.canEscape)) return out;
     const d = T.unitDef(S, u.o, u.t);
     const swift = perk(S, u.o, 'swift') || [];
+    const glide = !d.naval && T.tribeEffect(S, u.o, 'glide');
     const creep = hasSkill(S, u, 'pathfinder'), sneak = hasSkill(S, u, 'slip');
     const best = {};
     const budget = (u.canEscape ? 1 : d.mv) * 2;
@@ -796,7 +913,8 @@
         if (!T.canEnter(S, u, nx, ny)) continue;
         const nt = tile(S, nx, ny), terr = T.db.terrains[nt.t];
         const roadLink = !d.naval && (nt.road || nt.city) && (curT.road || curT.city);
-        let left = cur.left - (roadLink ? 1 : 2);
+        const slide = glide && T.frozen(S, nt) && T.frozen(S, curT);
+        let left = cur.left - (roadLink || slide ? 1 : 2);
         if (left < 0) continue;
         const naval = d.naval;
         const ice = T.frozen(S, nt);
@@ -815,7 +933,7 @@
       }
     }
     // Tunnels: from one end straight to any other that is free. It takes the whole move.
-    if (perk(S, u.o, 'tunnels') && !d.naval && !u.canEscape && T.tunnel(S, u.o, tile(S, u.x, u.y))) {
+    if (perk(S, u.o, 'tunnels') && !d.naval && !u.canEscape && !u.gated && T.tunnel(S, u.o, tile(S, u.x, u.y))) {
       for (const t of S.tiles) {
         const k = t.x + ',' + t.y;
         if (!out[k] && !(t.x === u.x && t.y === u.y) && T.tunnel(S, u.o, t) && T.canEnter(S, u, t.x, t.y)) out[k] = { x: t.x, y: t.y, left: 0, from: u.x + ',' + u.y, tunnel: true };
@@ -870,10 +988,13 @@
   T.forecast = function (S, a, v) {
     const R = T.db.rules;
     const da = T.unitDef(S, a.o, a.t), dv = T.unitDef(S, v.o, v.t);
-    const af = da.atk * (a.hp / a.max);
+    // Hunters hit harder out of cover
+    const cover = (perk(S, a.o, 'hideIn') || []).includes(tile(S, a.x, a.y).t);
+    const atk = da.atk + (cover && da.atk > 0 ? T.tribeEffect(S, a.o, 'ambush') : 0);
+    const af = atk * (a.hp / a.max);
     const df = dv.def * (v.hp / v.max) * defBonus(S, v);
     const tot = af + df || 1;
-    const dmg = Math.max(0, Math.round(af / tot * da.atk * R.hitFactor));
+    const dmg = Math.max(0, Math.round(af / tot * atk * R.hitFactor));
     let ret = Math.max(0, Math.round(df / tot * dv.def * R.hitFactor));
     const inRange = dist(a.x, a.y, v.x, v.y) <= dv.rng;
     if (dmg >= v.hp || !inRange || dv.skills.includes('unwieldy') || dv.atk <= 0) ret = 0;
@@ -898,6 +1019,11 @@
     if (need.noRoad && t.road) return false;
     if (need.noCity && (t.city || t.village)) return false;
     if (need.adjacent && !neighbors(S, t.x, t.y).some(([x, y]) => tile(S, x, y).b === need.adjacent)) return false;
+    if (need.grand) {
+      const g = T.grandState(S, p);
+      if (!g || t.o !== g.city.id || dist(t.x, t.y, g.city.x, g.city.y) !== 1 || t.b === 'keystone' || t.village) return false;
+      if (!g.stones.length && g.kinds < T.db.rules.grand.kinds) return false;
+    }
     if (need.monument) {
       const done = Object.keys(S.players[p].tasks).length;
       if (S.players[p].monuments >= done) return false;
@@ -922,6 +1048,7 @@
       const bd = T.db.buildings[def.building];
       if (bd && bd.uniquePerCity && S.tiles.some(q => q.o === t.o && q.b === def.building)) return 'One per city';
     }
+    if (need.grand && pl.laid === S.turn) return 'One keystone a turn';
     if (def.unit) {
       const u = unitAt(S, x, y);
       if (!u || u.o !== p) return 'Needs one of your units here';
@@ -952,13 +1079,19 @@
     return Object.entries(T.db.units).filter(([, d]) => !d.noTrain && (!d.tech || T.hasTech(S, p, d.tech))).map(([id]) => id);
   };
 
+  // What a unit costs in this city
+  T.trainCost = function (S, c, id) {
+    let n = T.unitDef(S, c.o, id).cost;
+    for (const m of Object.keys(c.mosaics || {})) n -= (((T.db.mosaics[m] || {}).effect || {}).discount || {})[id] || 0;
+    return Math.max(0, n);
+  };
   T.trainBlock = function (S, c, id) {
     const pl = S.players[c.o], d = T.unitDef(S, c.o, id);
     if (d.noTrain) return 'Cannot be trained';
     if (d.tech && !pl.techs[d.tech]) return 'Needs ' + ((T.db.techs[d.tech] || {}).name || d.tech);
     if (tile(S, c.x, c.y).u) return 'The city tile is occupied';
     if (T.supported(S, c) >= T.unitCap(S, c)) return 'City is at its unit limit';
-    if (d.cost > pl.stars) return 'Not enough tesserae';
+    if (T.trainCost(S, c, id) > pl.stars) return 'Not enough tesserae';
     return null;
   };
 
@@ -1091,20 +1224,21 @@
     if (!u.city && S.players[u.o].stars < sea.cost) return 'Not enough tesserae';
     return null;
   };
+  T.packCost = (S, p) => (T.tribeEffect(S, p, 'freePack') ? 0 : (perk(S, p, 'nomad') || {}).cost || 0);
   T.packBlock = function (S, c) {
     const nomad = perk(S, c.o, 'nomad');
     if (!nomad || !T.db.units.caravan) return 'Only nomads can move a city';
     if (T.isCapitalOf(S, c)) return 'The capital stays where it is';
     if (T.citiesOf(S, c.o).length < 2) return 'You need another city to stay behind';
     if (tile(S, c.x, c.y).u) return 'The city tile is occupied';
-    if (S.players[c.o].stars < nomad.cost) return 'Not enough tesserae';
+    if (S.players[c.o].stars < T.packCost(S, c.o)) return 'Not enough tesserae';
     return null;
   };
   // Two tribes have met once one has seen a city of the other
   T.hasMet = (S, p, q) => p !== q && S.players[q].alive && T.citiesOf(S, q).some(c => S.players[p].explored[idx(S, c.x, c.y)]);
   // Technologies a scholar tribe could copy right now, and why not if it can't
   T.copyable = (S, p) => (perk(S, p, 'copyTech') ? T.db.techIds.filter(id => T.canResearch(S, p, id) && S.players.some(q => q.techs[id] && T.hasMet(S, p, q.id))) : []);
-  T.copyWait = (S, p) => { const every = (perk(S, p, 'copyTech') || {}).every || 0, at = S.players[p].copied; return at === undefined ? Math.max(0, 3 - S.turn) : Math.max(0, at + every - S.turn); };
+  T.copyWait = (S, p) => { const every = T.tribeEffect(S, p, 'copyEvery') || (perk(S, p, 'copyTech') || {}).every || 0, at = S.players[p].copied; return at === undefined ? Math.max(0, 3 - S.turn) : Math.max(0, at + every - S.turn); };
   T.copyBlock = function (S, p, id) {
     if (!perk(S, p, 'copyTech')) return 'Your tribe cannot copy technologies';
     const wait = T.copyWait(S, p);
@@ -1270,6 +1404,8 @@
         if (!old) { pl.stars -= perk(S, a.p, 'floatCities').cost; t.float = true; }
         delete t.ice;
         const c = foundCity(S, u.x, u.y, a.p, false);
+        const colony = !old && T.tribeEffect(S, a.p, 'colony');
+        if (colony > 1) c.level = colony;
         if (old) { Object.assign(c, { name: old.name, level: old.level, pop: old.pop, walls: old.walls, income: old.income, parks: old.parks, earned: old.earned, moved: S.turn }); if (c.level >= (T.db.rules.borderLevel || 99)) { c.radius = 2; claim(S, c); } }
         reveal(S, a.p, c.x, c.y, 2);
         ev.push({ type: 'capture', city: c.id, x: c.x, y: c.y, fresh: true, o: a.p, how: old ? 'settle' : 'float' });
@@ -1279,8 +1415,8 @@
       }
       case 'pack': {
         const c = S.cities[a.c];
+        pl.stars -= T.packCost(S, a.p);
         unlink(S, c, ev);
-        pl.stars -= perk(S, a.p, 'nomad').cost;
         dropCity(S, c);
         const u = spawn(S, a.p, 'caravan', c.x, c.y, null, true);
         u.city = { name: c.name, level: c.level, pop: c.pop, walls: c.walls, income: c.income, parks: c.parks, earned: c.earned || {} };
@@ -1296,7 +1432,7 @@
       }
       case 'train': {
         const c = S.cities[a.c];
-        pl.stars -= T.unitDef(S, a.p, a.t).cost;
+        pl.stars -= T.trainCost(S, c, a.t);
         const u = spawn(S, a.p, a.t, c.x, c.y, c.id, false);
         if (T.mosaicEffect(S, c, 'veteran')) { u.vet = true; u.max += T.db.rules.vetHp; u.hp = u.max; }
         ev.push({ type: 'spawn', unit: u.id, x: u.x, y: u.y });
@@ -1358,6 +1494,9 @@
     const host = dest.o && S.cities[dest.o] && S.cities[dest.o].o;
     const caught = host !== null && host !== undefined && host !== u.o && (perk(S, host, 'snare') || []).includes(dest.t) && !hasSkill(S, u, 'pathfinder');
     if (caught) { u.attacked = true; u.canEscape = false; }
+    // Out of a deep gate a unit still has its own move left
+    const gate = node.tunnel && from.o && S.cities[from.o] && T.mosaicEffect(S, S.cities[from.o], 'gate');
+    if (gate) { u.moved = false; u.gated = true; }
     ev.push({ type: 'move', u: u.id, path, o: u.o, t: type0, morph, tunnel: node.tunnel, caught });
   }
 
@@ -1378,8 +1517,9 @@
   function loot(S, u, v, ev) {
     const b = perk(S, u.o, 'bounty');
     if (!b) return;
-    S.players[u.o].stars += b.kill;
-    ev.push({ type: 'loot', x: v.x, y: v.y, o: u.o, n: b.kill });
+    const n = b.kill + T.tribeEffect(S, u.o, 'bounty');
+    S.players[u.o].stars += n;
+    ev.push({ type: 'loot', x: v.x, y: v.y, o: u.o, n });
   }
 
   function doAttack(S, u, v, ev) {
@@ -1450,6 +1590,8 @@
       c.pending = [];
       for (const q of Object.values(S.units)) if (q.home === c.id && q.o === prev) q.home = null;
       ev.push({ type: 'capture', city: c.id, x: c.x, y: c.y, from: prev, o: u.o });
+      note(S, c.cap ? 'capital' : 'capture', u.o, c.name, c.x, c.y);
+      checkGrand(S, prev, ev);
       if (perk(S, u.o, 'bounty')) { pl.stars += perk(S, u.o, 'bounty').city; ev.push({ type: 'loot', x: c.x, y: c.y, o: u.o, n: perk(S, u.o, 'bounty').city }); }
       recomputeConnections(S, prev, ev);
     }
@@ -1471,14 +1613,14 @@
       const id = pick(S, undiscovered); pl.techs[id] = true;
       reward = 'You recovered the secret of ' + T.db.techs[id].name + '.';
     } else if (roll < 0.55) {
-      pl.stars += 10; reward = 'You found a cache worth 10 stars.';
+      pl.stars += 10; reward = 'You found a cache worth 10 tesserae.';
     } else if (roll < 0.8) {
       const spot = neighbors(S, u.x, u.y).find(([x, y]) => T.canEnter(S, u, x, y) && !T.db.terrains[tile(S, x, y).t].water);
       if (spot) {
         const n = spawn(S, u.o, 'warrior', spot[0], spot[1], null, true);
         ev.push({ type: 'spawn', unit: n.id, x: n.x, y: n.y });
         reward = 'A lost warrior joined you.';
-      } else { pl.stars += 8; reward = 'You found 8 stars.'; }
+      } else { pl.stars += 8; reward = 'You found 8 tesserae.'; }
     } else {
       reveal(S, u.o, u.x, u.y, 4);
       reward = 'Old maps reveal the land around you.';
@@ -1507,6 +1649,7 @@
 
   function doAct(S, p, x, y, id, ev) {
     const def = T.actionDef(S, p, id), t = tile(S, x, y), pl = S.players[p];
+    const need = def.need || {};
     pl.stars -= def.cost || 0;
     const gain = T.popGain(S, p, id);
     ev.push({ type: 'act', id, x, y, p, pop: gain });
@@ -1520,7 +1663,9 @@
         // Removing a building takes back the population it was worth
         raze(S, t, c, ev);
       } else if (def.building) {
+        const under = t.b;
         t.b = def.building; t.age = 0;
+        if (need.grand) layKeystone(S, p, t, under, ev);
         const bd = T.db.buildings[def.building] || {};
         if (def.building === 'monument') pl.monuments++;
         // Adjacent multipliers: this building feeds any neighbour that counts it, and vice versa
@@ -1535,11 +1680,21 @@
     if (def.road) t.road = true;
     // Some tribes see what they harvest grow back
     const again = isHarvest(def) && perk(S, p, 'regrow');
-    if (again && again.resource === def.need.resource) t.back = [again.resource, S.turn + again.turns];
+    if (again && again.resource === def.need.resource) t.back = [again.resource, S.turn + ((c && T.mosaicEffect(S, c, 'regrow')) || again.turns)];
     if (gain && c) addPop(S, c, gain, ev);
     recomputeConnections(S, p, ev);
     checkMosaics(S, c, ev);
     if (def.unit) { const u = unitAt(S, x, y); if (u) { u.moved = u.attacked = true; } }
+  }
+
+  // Everyone hears about a keystone, and the first one shows them where the capital is
+  function layKeystone(S, p, t, under, ev) {
+    const pl = S.players[p], g = T.grandState(S, p);
+    pl.laid = S.turn;
+    t.ruin = false;
+    if (g.stones.length === 1) for (const q of S.players) if (q.id !== p && q.alive) reveal(S, q.id, g.city.x, g.city.y, 2);
+    if (g.stones.length === 1) note(S, 'keystone', p, '', g.city.x, g.city.y);
+    ev.push({ type: 'keystone', p, x: t.x, y: t.y, n: g.stones.length, under });
   }
 
   function doEnd(S, p, ev) {
@@ -1563,8 +1718,20 @@
   function beginTurn(S, p, ev) {
     const pl = S.players[p];
     if (S.turn > 0) pl.stars += T.income(S, p);
+    checkGrand(S, p, ev);
+    const g = T.grandState(S, p);
+    if (g && g.done && S.mode !== 'renown') {
+      if (g.left <= 0) { S.over = { winner: p, reason: 'grand' }; record(S); ev.push({ type: 'over', over: S.over }); return; }
+      if (g.left < T.db.rules.grand.hold) ev.push({ type: 'grand', p, x: g.city.x, y: g.city.y, left: g.left });
+    }
+    // Thorns: rivals standing in this tribe's snares are hurt
+    const snare = perk(S, p, 'snare') || [];
+    for (const c of T.citiesOf(S, p)) {
+      const n = T.mosaicEffect(S, c, 'thorns');
+      if (n) for (const t of landOf(S, c)) { const u = snare.includes(t.t) && !t.city && unitAt(S, t.x, t.y); if (u && u.o !== p) hit(S, null, u, n, ev); }
+    }
     for (const u of T.unitsOf(S, p)) {
-      u.moved = false; u.attacked = false; u.persist = false; u.canEscape = false; u.left = 0; u.revealed = false;
+      u.moved = false; u.attacked = false; u.persist = false; u.canEscape = false; u.left = 0; u.revealed = false; u.gated = false;
       reveal(S, p, u.x, u.y, visionOf(S, u));
       frost(S, u);
     }
@@ -1594,6 +1761,8 @@
     for (const u of T.unitsOf(S, p)) removeUnit(S, u);
     // Cities of a resigned player revert to free villages
     for (const c of T.citiesOf(S, p)) { dropCity(S, c); tile(S, c.x, c.y).village = true; }
+    delete pl.grand;
+    note(S, 'out', p);
     ev.push({ type: 'eliminated', p });
   }
 
@@ -1625,7 +1794,7 @@
       const top = [...alive].sort((a, b) => b.score - a.score)[0];
       S.over = { winner: top.id, reason: 'score' };
     }
-    if (S.over) ev.push({ type: 'over', over: S.over });
+    if (S.over) { record(S); ev.push({ type: 'over', over: S.over }); }
   }
 
   // Lets the hub change who controls a seat, for instance after a save is moved to another phone

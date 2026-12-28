@@ -94,7 +94,7 @@ const tiles = (S, u) => Object.keys(T.reach(S, u)).length;
   check('disband: a ship refunds the unit aboard too', S.players[0].stars === c + 6, S.players[0].stars - c);
 }
 { // Mosaics
-  const S = game(2), c = T.citiesOf(S, 0)[0], b = grown(c);
+  const S = game(2); S.players[0].tribe = 'karrow'; const c = T.citiesOf(S, 0)[0], b = grown(c);
   for (const [x, y] of [[1, 4], [1, 5], [3, 5]]) T.tile(S, x, y).r = 'crop';
   const plan = T.mosaicPlans(S, c).find(q => q.id === 'granary');
   check('mosaic: the game knows how to finish one', plan && plan.steps.length === 2 && plan.steps.every(q => q.id === 'farm') && plan.cost === 10, plan);
@@ -102,13 +102,14 @@ const tiles = (S, u) => Object.keys(T.reach(S, u)).length;
   check('mosaic: two farms apart make nothing', !c.mosaics.granary);
   const e = act(S, { k: 'act', x: 1, y: 5, id: 'farm' }).events.find(q => q.type === 'mosaic');
   check('mosaic: side by side they make a granary', e && e.id === 'granary' && c.mosaics.granary.length === 2 && grown(c) === b + 6 + 3, grown(c) - b);
+  check('mosaic: it pays, and three times as much in autumn', T.cityIncome(S, c) === (S.turn = 5, T.cityIncome(S, c)) && (S.turn = 9, T.mosaicEffect(S, c, 'income')) === 3); S.turn = 0;
   act(S, { k: 'act', x: 1, y: 4, id: 'demolish' });
   check('mosaic: losing a tile breaks it', !c.mosaics.granary);
   T.tile(S, 1, 4).r = 'crop'; const g = grown(c); act(S, { k: 'act', x: 1, y: 4, id: 'farm' });
   check('mosaic: rebuilt, its one-time reward is not paid again', !!c.mosaics.granary && grown(c) === g + 2, grown(c) - g);
 }
 {
-  const S = game(2), c = T.citiesOf(S, 0)[0], b = T.cityIncome(S, c);
+  const S = game(2), c = T.citiesOf(S, 0)[0], b = T.cityIncome(S, c); S.turn = 5;
   act(S, { k: 'act', x: 1, y: 5, id: 'road' }); act(S, { k: 'act', x: 3, y: 5, id: 'road' });
   check('mosaic: roads on both sides make a market', !!c.mosaics.market && T.cityIncome(S, c) === b + 2);
   act(S, { k: 'act', x: 2, y: 4, id: 'road' }); act(S, { k: 'act', x: 2, y: 6, id: 'road' });
@@ -126,8 +127,9 @@ const tiles = (S, u) => Object.keys(T.reach(S, u)).length;
 {
   const S = game(2, set => { set(1, 4, { t: 'mountain' }); }), c = T.citiesOf(S, 0)[0]; remove(S, 2, 5);
   T.tile(S, 1, 4).b = 'mine'; act(S, { k: 'act', x: 1, y: 5, id: 'forge' }); act(S, { k: 'act', x: 1, y: 6, id: 'road' });
+  check('mosaic: a foundry sends a giant', T.unitAt(S, 2, 5).t === 'giant'); remove(S, 2, 5);
   act(S, { k: 'train', c: c.id, t: 'warrior' });
-  check('mosaic: an armory trains veterans', !!c.mosaics.armory && T.unitAt(S, 2, 5).vet && T.unitAt(S, 2, 5).hp === 15);
+  check('mosaic: and trains veterans', !!c.mosaics.foundry && T.unitAt(S, 2, 5).vet && T.unitAt(S, 2, 5).hp === 15);
 }
 {
   const S = game(2, set => { set(1, 4, { t: 'mountain' }); set(1, 6, { t: 'mountain' }); }), c = T.citiesOf(S, 0)[0];
@@ -226,6 +228,95 @@ const as = (S, p, tribe) => { S.players[p].tribe = tribe; };
   const S = game(3); settle(S, 0, 2, 1); for (const c of Object.values(S.cities)) delete c.capOf;
   T.Compat.save({ state: S });
   check('old saves: every capital finds its tribe', S.players.every(p => T.citiesOf(S, p.id).filter(c => T.isCapitalOf(S, c)).length === 1));
+}
+{ // The nine tribe patterns
+  const S = game(2); as(S, 0, 'solmere'); const c = T.citiesOf(S, 0)[0];
+  T.tile(S, 1, 5).r = T.tile(S, 3, 5).r = 'crop'; T.tile(S, 1, 4).r = 'fruit';
+  act(S, { k: 'act', x: 1, y: 5, id: 'farm' }); act(S, { k: 'act', x: 3, y: 5, id: 'farm' }); act(S, { k: 'act', x: 1, y: 4, id: 'gather' });
+  check('terraces: fruit comes back after three turns', !!c.mosaics.terraces && T.tile(S, 1, 4).back[1] === S.turn + 3);
+  c.o = 1; S.players[1].tribe = 'karrow'; c.o = 0; S.players[0].tribe = 'karrow'; T.tile(S, 2, 4).r = 'crop'; act(S, { k: 'act', x: 2, y: 4, id: 'farm' });
+  check('tribe patterns: only for their tribe', !c.mosaics.terraces && !!c.mosaics.granary);
+}
+{
+  const S = game(2, set => { set(1, 4, { t: 'mountain' }); set(1, 5, { t: 'mountain', r: 'ore' }); }); as(S, 0, 'karrow'); settle(S, 0, 8, 5); remove(S, 8, 5);
+  act(S, { k: 'act', x: 1, y: 5, id: 'mine' }); const u = T.unitAt(S, 2, 5);
+  act(S, { k: 'move', u: u.id, x: 8, y: 5 });
+  check('deep gate: out of the tunnel and on', !!T.citiesOf(S, 0)[0].mosaics.deepgate && !u.moved && !!T.reach(S, u)['8,4'] && !Object.values(T.reach(S, u)).some(q => q.tunnel));
+}
+{
+  const S = game(2, set => { set(1, 4, { t: 'shallow' }); set(3, 6, { t: 'shallow' }); for (let y = 7; y < 11; y++) for (const x of [5, 6, 7]) set(x, y, { t: 'shallow' }); }); as(S, 0, 'naiori');
+  act(S, { k: 'act', x: 1, y: 4, id: 'port' }); act(S, { k: 'act', x: 3, y: 6, id: 'port' });
+  const r = put(S, 0, 'raft', 6, 9, { hp: 10, max: 10, cargo: 'warrior' }); act(S, { k: 'found', u: r.id });
+  check('floating market: a new city at sea starts at level 2', S.cities[T.tile(S, 6, 9).city].level === 2);
+}
+{
+  const S = game(2, set => { for (const [x, y] of [[1, 4], [1, 5], [1, 6], [5, 5]]) set(x, y, { t: 'forest' }); }); as(S, 0, 'brannoch');
+  const u = put(S, 0, 'warrior', 5, 5), v = put(S, 1, 'defender', 6, 5), a = T.forecast(S, u, v).dmg; act(S, { k: 'act', x: 1, y: 5, id: 'lumber' });
+  const b = T.forecast(S, u, v).dmg; remove(S, 5, 5); const w = put(S, 0, 'warrior', 6, 6);
+  check("hunters' lodge: harder hits out of a forest, not in the open", b > a && T.forecast(S, w, v).dmg === a, [a, b]);
+}
+{
+  const S = game(2); as(S, 0, 'zephari'); const c = T.citiesOf(S, 0)[0], d = settle(S, 0, 8, 5); remove(S, 8, 5);
+  act(S, { k: 'act', x: 1, y: 5, id: 'road' }); act(S, { k: 'act', x: 2, y: 4, id: 'road' }); const st = S.players[0].stars; act(S, { k: 'pack', c: d.id });
+  check("riders' camp: packing is free and riders are cheaper", S.players[0].stars === st && T.trainCost(S, c, 'rider') === 2 && T.trainCost(S, c, 'warrior') === 2);
+}
+{
+  const S = game(2, set => { set(3, 5, { t: 'forest' }); }); as(S, 0, 'vorn'); act(S, { k: 'act', x: 1, y: 5, id: 'forge' }); act(S, { k: 'act', x: 3, y: 5, id: 'lumber' });
+  const u = put(S, 0, 'swordsman', 5, 5), v = put(S, 1, 'archer', 5, 4, { hp: 1 }), st = S.players[0].stars; act(S, { k: 'attack', u: u.id, v: v.id });
+  check('war camp: kills pay five', S.players[0].stars === st + 5, S.players[0].stars - st);
+}
+{
+  const S = game(2, set => { set(1, 5, { t: 'mountain' }); }); as(S, 0, 'ophira'); S.turn = 8; S.players[0].copied = 8; const a = T.copyWait(S, 0);
+  act(S, { k: 'act', x: 1, y: 5, id: 'peaktemple' }); check('observatory: copies come sooner', a === 6 && T.copyWait(S, 0) === 4);
+}
+{
+  const S = game(2, set => { set(1, 5, { t: 'forest' }); set(3, 5, { t: 'mountain' }); for (let x = 0; x < 11; x++) for (const y of [8, 9, 10]) set(x, y, { t: 'shallow' }); }); as(S, 0, 'frostmark'); season(S, 'winter');
+  const u = put(S, 0, 'warrior', 5, 9); const a = !!T.reach(S, u)['7,9']; act(S, { k: 'act', x: 1, y: 5, id: 'lumber' });
+  check('winter hall: twice as far on ice', !a && !!T.reach(S, u)['7,9'] && !T.reach(S, u)['8,9']);
+}
+{
+  const S = game(2, set => { for (const [x, y] of [[1, 5], [3, 5], [2, 4]]) set(x, y, { t: 'forest' }); }); as(S, 0, 'ixara'); act(S, { k: 'act', x: 2, y: 6, id: 'grow' });
+  const v = put(S, 1, 'warrior', 1, 5), w = put(S, 1, 'warrior', 1, 4); act(S, { k: 'end' }); act(S, { k: 'end' });
+  check('thorn ring: rivals in the forest are hurt every turn', v.hp === 8 && w.hp === 10, [v.hp, w.hp]);
+}
+{ // Every start has room for its tribe's pattern, and nobody gets it for free
+  const none = [], free = [];
+  for (let s = 1; s <= 54; s++) {
+    const S = T.newGame({ size: 14, seed: s, map: Object.keys(T.db.maps)[s % 6], players: [0, 1, 2].map(i => ({ tribe: T.db.tribeIds[(s + i * 3) % 9], kind: 'ai' })) });
+    for (const p of S.players) {
+      const c = T.citiesOf(S, p.id)[0], id = T.db.mosaicIds.find(q => T.db.mosaics[q].tribe === p.tribe), q = T.mosaicPlans(S, c, 1).find(z => z.id === id);
+      if (!q) none.push(p.tribe + s); else if (!q.cost) free.push(p.tribe + s);
+    }
+  }
+  check('starts: room for the tribe pattern in every capital', !none.length && !free.length, [none, free]);
+}
+{ // The Grand Mosaic
+  const S = game(2), c = T.citiesOf(S, 0)[0], pl = S.players[0]; pl.stars = 100; S.turn = 5;
+  const lay = (x, y) => act(S, { k: 'act', x, y, id: 'keystone' }), round = () => { act(S, { k: 'end' }); act(S, { k: 'end' }); };
+  check('grand: not before three kinds of mosaic', !!T.actionBlock(S, 0, 1, 5, 'keystone'));
+  T.tile(S, 1, 4).b = 'farm'; T.tile(S, 1, 5).b = 'farm'; T.tile(S, 1, 4).t = T.tile(S, 1, 5).t = 'field';
+  c.mosaics = { granary: [], market: [], palisade: [] }; S.players[1].explored.fill(0);
+  check('grand: with three, beside the capital only', !T.actionBlock(S, 0, 1, 5, 'keystone') && !T.tileActions(S, 0, 4, 5).some(q => q.id === 'keystone'));
+  const e = lay(1, 5).events.find(q => q.type === 'keystone');
+  check('grand: everyone hears and sees where', e.n === 1 && e.under === 'farm' && S.players[1].explored[T.idx(S, c.x, c.y)] === 1);
+  check('grand: one keystone a turn', /a turn/.test(T.actionBlock(S, 0, 3, 5, 'keystone')));
+  round(); lay(3, 5); round(); lay(2, 4); round(); check('grand: three are not enough', T.grandState(S, 0).stones.length === 3 && !T.grandState(S, 0).done);
+  const done = lay(2, 6).events.find(q => q.type === 'grand'); check('grand: the fourth finishes it and starts the count', done && done.left === 5 && T.grandState(S, 0).left === 5);
+  round(); round(); check('grand: the count goes down', T.grandState(S, 0).left === 3 && !S.over);
+  const v = put(S, 1, 'rider', 1, 5); S.cur = 1; const br = act(S, { k: 'pillage', u: v.id }).events;
+  check('grand: wrecking one keystone stops it', br.some(q => q.type === 'grandlost') && T.grandState(S, 0).left === null && !S.over);
+  remove(S, 1, 5); act(S, { k: 'end' }); lay(1, 5); for (let i = 0; i < 4; i++) round();
+  check('grand: it starts again from five', !S.over && T.grandState(S, 0).left === 1); round();
+  check('grand: standing for five turns wins', S.over && S.over.winner === 0 && S.over.reason === 'grand');
+  const old = T.newGame({ size: 11, seed: 3, grand: false, players: [{ tribe: 'karrow', kind: 'human' }, { tribe: 'vorn', kind: 'ai' }] }); check('grand: can be left out', T.grandState(old, 0) === null);
+}
+{ // The history behind the replay
+  const S = T.newGame({ size: 14, seed: 8, players: ['vorn', 'karrow', 'ixara'].map(t => ({ tribe: t, kind: 'ai' })) }); let memo = {}, last = '';
+  while (!S.over && S.turn < 60) { const k = S.cur + ':' + S.turn; if (k !== last) { memo = {}; last = k; } if (!T.apply(S, T.aiNext(S, S.cur, memo)).ok) T.apply(S, { k: 'end', p: S.cur }); }
+  while (!S.over && S.cur !== 0) act(S, { k: 'end' });
+  const own = new Array(S.tiles.length).fill(-1); for (const d of S.hist.d) for (let i = 0; i < d.length; i += 2) own[d[i]] = d[i + 1];
+  check('history: played back, it ends with the real map', S.tiles.every((t, i) => own[i] === (t.o && S.cities[t.o] ? S.cities[t.o].o : -1)), S.over);
+  check('history: stays small', JSON.stringify(S.hist).length < 20000, JSON.stringify(S.hist).length);
 }
 console.log(bad ? `FAILED ${bad}` : 'ALL PASSED');
 process.exit(bad ? 1 : 0);
