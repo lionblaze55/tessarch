@@ -156,6 +156,7 @@ ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 .dot { width: 10px; height: 10px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: var(--gold); animation: pulse 1s infinite alternate; }
 @keyframes pulse { from { opacity: .3; } to { opacity: 1; } }
 #toasts { position: absolute; top: 62px; left: 0; right: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; padding-left: var(--gut-l); padding-right: var(--gut-r); }
+body:has(.grandstrip) #toasts { top: 108px; }
 .toast { background: rgba(10,30,40,.94); padding: 7px 13px; font-weight: 700; font-size: 14px; clip-path: var(--chamfer); animation: toastin .18s; max-width: 100%; }
 @keyframes toastin { from { transform: translateY(-6px); opacity: 0; } }
 
@@ -352,3 +353,24 @@ button.stat { appearance: none; border: 0; background: none; color: inherit; pad
 .daily-head img { width: 84px; height: 84px; flex: none; }
 .share-text { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--plate); padding: 10px 12px; font-size: 14px; user-select: text; -webkit-user-select: text; }
 @media (max-width: 350px) { .stat b { font-size: 16px; } .stat > span { font-size: 9px; letter-spacing: 0; } }
+
+/* ---------- The Grand Mosaic and the replay ---------- */
+.grandstrip { position: absolute; left: 0; right: 0; top: calc(54px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px var(--gut-r) 0 var(--gut-l); pointer-events: none; }
+.grandrow { pointer-events: auto; appearance: none; border: 0; font: inherit; font-size: 13px; font-weight: 700; color: var(--sand); background: rgba(10,34,48,.92); min-height: 34px; padding: 4px 12px; display: flex; align-items: center; gap: 8px; clip-path: var(--chamfer); cursor: pointer; }
+.grandrow i { width: 12px; height: 12px; transform: rotate(45deg); flex: none; }
+.grandrow b { color: var(--gold); font-weight: 800; }
+.grandrow.goal { text-align: left; padding: 4px 12px 4px 8px; }
+.grandrow.goal img { width: 34px; height: 34px; flex: none; }
+.grandrow.goal small { display: block; font-size: 12px; font-weight: 600; opacity: .85; }
+.grandrow.done { background: #7a2430; }
+.grandrow.done.mine { background: #1f6a4c; }
+.grandcard { background: #4d4320; }
+.tag { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 800; color: var(--gold); }
+.replay canvas { display: block; width: 100%; height: auto; background: #0c2a39; }
+.replay-bar { display: flex; height: 8px; overflow: hidden; }
+.replay-bar span { transition: width .2s; }
+.replay .row { align-items: center; justify-content: space-between; min-height: 42px; }
+.replay-cap { font-weight: 700; font-size: 14px; }
+.replay input[type=range] { width: 100%; accent-color: var(--gold); }
+.hero { text-align: center; }
+.hero img { width: 104px; height: 104px; }

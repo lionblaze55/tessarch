@@ -43,7 +43,7 @@
   }
 
   // ---------- Links ----------
-  const SQUARE = { palisade: '🟫', market: '🟨', granary: '🟨', milltown: '⬜', timberyard: '🟫', gardens: '🟩', grove: '🟩', armory: '⬛', foundry: '🟥', harbour: '🟦', pilgrims: '🟪' };
+  const SQUARE = { palisade: '🟫', market: '🟨', granary: '🟨', timberyard: '🟫', foundry: '🟥', harbour: '🟦', pilgrims: '🟪', terraces: '🟩', deepgate: '⬛', seamarket: '🟦', lodge: '🟩', camp: '🟧', warcamp: '🟥', observatory: '🟪', winterhall: '⬜', thorns: '🟥', grand: '⭐' };
   const fmt = n => n.toLocaleString('en-US');
   function link(r, name) {
     const q = { daily: r.date, s: r.score, t: r.tribe, v: T.VERSION };
@@ -151,8 +151,9 @@
     F.sfx(fell ? 'defeat' : 'victory', { force: true });
     if (beat || place === 1) s.classList.add('won');
     body.append(...[
-      h('div', { style: 'text-align:center' }, tribeImg(me.tribe, 200)),
+      h('div.hero', {}, tribeImg(me.tribe, 200)),
       h('h2', { style: 'text-align:center' }, `${fmt(r.score)} points`),
+      T.Replay.view(S),
       h('p', { style: 'text-align:center' }, fell ? `${me.name} fell on turn ${S.turn + 1}.` : early ? `Every rival beaten with ${early} turn${early > 1 ? 's' : ''} to spare, worth ${fmt(early * EARLY)}.` : `${['First', 'Second', 'Third', 'Fourth'][place - 1]} of ${S.players.length}, with ${r.cities} cit${r.cities === 1 ? 'y' : 'ies'} and ${r.mosaics.length} mosaic${r.mosaics.length === 1 ? '' : 's'}.`),
       S.dare ? h('p.msg' + (beat ? '.ok' : ''), {}, beat ? `You beat ${S.dare.name || 'your friend'} by ${fmt(r.score - S.dare.score)}.` : r.score === S.dare.score ? `Level with ${S.dare.name || 'your friend'}.` : `${S.dare.name || 'Your friend'} is still ahead by ${fmt(S.dare.score - r.score)}.`) : null,
       mine.plays > 1 ? h('p.small', { style: 'text-align:center' }, best ? 'Your best on this map so far.' : `Your best is ${fmt(mine.best.score)}.`) : null,

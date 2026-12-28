@@ -29,25 +29,28 @@ Every tribe's home has enough of one resource to take its capital to level 2 wit
 
 ## Mosaics
 
-Certain arrangements of buildings around a city make a mosaic, and the city keeps the mosaic's bonus for as long as the
-pattern stands. Tap a city, then **Mosaics**, to see every pattern, how close you are
-and where it would fit.
+A mosaic is a bonus for where you put your buildings. A road on each side of a city, for example, makes a Market, and
+that city earns 2 more tesserae every turn. It costs nothing on top of the roads, and the bonus lasts while every piece
+stands.
+
+Tap a city, then **Mosaics**, to see every pattern and what is left to build. **Show** marks the tiles on the map. Until
+you have your first one, a line at the top of the screen says what to do next.
+
+Each tribe has one pattern nobody else can build. It makes the tribe's power stronger and is usually the best one to start
+with. [Tribes](Tribes.md) lists them. The rest are open to everyone:
 
 | Mosaic | One way to build it | Bonus |
 |---|---|---|
+| **Granary** | farm, farm | +3 growth, once. +1 tessera a turn. Pays triple in autumn |
+| **Market** | road, city, road | +2 tesserae a turn. Pays double in spring |
 | **Palisade** | lumber hut, city, lumber hut | City walls: garrisoned units defend four times as well |
-| **Market** | road, city, road | +2 tesserae a turn |
-| **Granary** | farm, farm | +3 growth, once |
-| **Mill town** | farm, windmill, farm | +2 tesserae a turn |
-| **Timber yard** | lumber hut, sawmill, lumber hut | +2 tesserae a turn |
-| **Terraced gardens** | farm, lumber hut / lumber hut, farm | +3 growth once, +1 tessera a turn and 250 points |
-| **Sacred grove** | forest, grove temple, forest | Units in this city's borders recover fully in a turn, and 250 points |
-| **Armory** | mine, forge, road | Units trained here start as veterans |
-| **Titan foundry** | mine, forge, mine | A giant joins your army, once |
-| **Grand harbour** | port, customs house, port | +3 tesserae a turn |
-| **Pilgrims' way** | temple, road, city | +1 tessera a turn and 250 points |
+| **Timber yard** | lumber hut, sawmill | +2 tesserae a turn. Pays double in winter |
+| **Grand harbour** | port, customs house, port | +3 tesserae a turn. Pays double in summer. Pays nothing in winter |
+| **Titan foundry** | mine, forge, mine | A giant joins you, once. Units trained here start as veterans |
+| **Pilgrims' way** | temple, road, city | Units in this city's borders recover fully in a turn. +1 tessera a turn and 250 points. Pays double in summer |
 
 - A pattern can be turned or mirrored, and most have a bent or diagonal version too.
+- Some pay more or less in certain seasons, so what you build and when you need the money go together.
 - Every tile has to be inside that city's border. A tile counts for one mosaic at a time.
 - A city can hold one of each kind.
 - Bonuses marked *once* are paid the first time only. The rest stop if the pattern breaks and come back when you mend it.
@@ -56,6 +59,18 @@ and where it would fit.
 
 A unit that starts its turn on an enemy building can **Pillage** it. That destroys the building, pays you 2 tesserae and
 breaks any mosaic it was part of.
+
+## The Grand Mosaic
+
+The biggest pattern wins the game. Once you have three different mosaics standing, you can lay keystones on the tiles
+next to your capital, for 20 tesserae each and one a turn. Four of them, on the capital's sides or on its corners, finish
+the Grand Mosaic. If it still stands five turns later, you win.
+
+Your first keystone shows every tribe where your capital is, and a line at the top of the screen keeps everyone up to date.
+Rivals can stop you by pillaging a keystone or taking the capital. Replace a lost keystone and the count starts again
+from five.
+
+A keystone replaces whatever stood on its tile, so think about where your other mosaics are.
 
 ## Seasons
 
@@ -110,9 +125,12 @@ Every tribe breaks one rule that the others have to follow. [Tribes](Tribes.md) 
 
 ## Winning
 
-- **Conquest:** be the last tribe with a city.
+- **Conquest:** be the last tribe with a city, or hold a Grand Mosaic for five turns.
 - **Renown:** have the highest score after 30 turns. Score comes from technology, explored land, cities and their
-  levels, your army, temples and some mosaics.
+  levels, your army, temples and some mosaics. A Grand Mosaic doesn't end the game here. It's worth 1,000 points while it
+  stands.
+
+At the end you can watch the whole game played back on a small map.
 
 ## The daily map
 

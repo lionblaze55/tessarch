@@ -177,6 +177,10 @@
       for (let i = 0; i < (n || 3); i++) { N({ f: 2600 + i * 300, q: 3, d: 0.04, v: 0.5, t: i * 0.13 }, p); O({ f: 900 + i * 150, d: 0.07, v: 0.16, t: i * 0.13 }, p); }
       [0, 4, 7, 11, 14].forEach((s, i) => O({ f: mid(67 + s), d: 1.3, v: 0.075, t: (n || 3) * 0.13 + i * 0.06, fm: 2.01, fmDepth: 0.7, wet: 0.6 }, p));
     },
+    // A great stone set down, a step higher each time
+    keystone(p, n) { O({ f: 90, f2: 42, d: 0.5, v: 0.7 }, p); N({ ft: 'lowpass', f: 500, d: 0.3, v: 0.4 }, p); [0, 7, 12].forEach((s, i) => O({ f: mid(55 + (n || 1) * 2 + s), d: 1.4, v: 0.07, t: 0.12 + i * 0.05, fm: 2.01, fmDepth: 0.7, wet: 0.7 }, p)); },
+    // A bell for each turn it has stood
+    grand(p, left) { left = left === undefined ? 3 : left; for (let i = 0; i < Math.max(1, 5 - left); i++) [0, 12, 19].forEach(s => O({ f: mid(60 + s), d: 1.8, v: 0.07, t: i * 0.42, fm: 3.5, fmDepth: 1.2, wet: 0.8 }, p)); if (left >= 5) SFX.horn(later(p, 0.2), [60, 67, 72, 76, 79], 0.14); },
     shatter(p) { for (let i = 0; i < 7; i++) N({ f: 1800 + Math.random() * 3000, q: 5, d: 0.05, v: 0.4, t: i * 0.045 }, p); SFX.crumble(later(p, 0.05)); },
     season(p, id) {
       N({ f: 500, f2: id === 'winter' ? 3200 : 1500, d: 1.2, v: 0.14, a: 0.4, q: 0.7, wet: 0.5 }, p);
@@ -299,7 +303,7 @@
     const mine = o => o === viewer && G.isLocal(o);
     const col = o => T.db.tribes[S.players[o].tribe].color;
     const ms = v => v / 1000;
-    let vis = 0, dur = 0, atk = null, impact = 0, dmgN = 0, lastHit = 0, popArrive = 0;
+    let vis = 0, dur = 0, atk = null, impact = 0, dmgN = 0, lastHit = 0, popArrive = 0, levels = 0;
 
     for (const e of events) {
       switch (e.type) {
@@ -407,14 +411,27 @@
         }
         case 'levelup': {
           if (!seen(e.x, e.y)) break;
-          const at = popArrive;
-          R.tilePop(T.idx(S, e.x, e.y), 'bounce', at);
+          // The new city springs up in place of the old one, and the border washes out over new land
+          const at = popArrive + levels++ * 420, i0 = T.idx(S, e.x, e.y), now = performance.now(), city = S.cities[e.city];
+          if (!R.reduce && !R.grow[i0]) R.grow[i0] = { from: e.level - 1, t0: now + at };
+          R.tilePop(i0, 'raise', at);
+          R.addFx({ kind: 'dust', x: e.x, y: e.y, delay: at, d: 620, big: true });
+          if (city) {
+            const color = T.db.tribes[S.players[city.o].tribe].color, fresh = new Set(e.grew || []);
+            for (const t of S.tiles) {
+              if (t.o !== city.id) continue;
+              const i = T.idx(S, t.x, t.y), d = Math.hypot(t.x - e.x, t.y - e.y), when = at + 160 + d * 230;
+              if (fresh.has(i) && !R.reduce) R.claim[i] = now + when;
+              if (d && (fresh.size ? true : d < 1.5) && seen(t.x, t.y)) R.addFx({ kind: 'sweep', x: t.x, y: t.y, color, delay: when - 60, d: 520 });
+            }
+          }
           R.addFx({ kind: 'confetti', x: e.x, y: e.y, colors: ['#ffd76a', '#fff4c8', '#7fe08a'], delay: at, d: 1300 });
-          R.addFx({ kind: 'num', x: e.x, y: e.y, text: 'Level ' + e.level, size: 15, color: '#ffe28a', delay: at, d: 1300, lift: 20 });
+          R.addFx({ kind: 'num', x: e.x, y: e.y, text: 'Level ' + e.level, size: 18, color: '#ffe28a', delay: at, d: 1500, lift: 34 });
+          if (e.grew && e.grew.length) R.addFx({ kind: 'num', x: e.x, y: e.y, text: 'Wider border', size: 12, color: '#ffffff', delay: at + 500, d: 1300, lift: 16 });
           F.sfx('levelup', F.at(e.x, e.y, { t: ms(at) }));
           const c = S.cities[e.city];
           if (c && mine(c.o)) F.buzz([15, 30, 15, 30, 40], at);
-          dur = Math.max(dur, at + 900);
+          dur = Math.max(dur, at + (e.grew && e.grew.length ? 1300 : 900));
           break;
         }
         case 'act': {
@@ -451,21 +468,43 @@
         case 'mosaic': {
           if (!seen(e.x, e.y)) break;
           vis++;
-          const m = T.db.mosaics[e.id], start = popArrive || 0, n = S.size;
-          e.cells.forEach((i, k) => {
-            const x = i % n, y = Math.floor(i / n), at = start + k * 130;
+          const m = T.db.mosaics[e.id], start = popArrive || 0;
+          const end = start + e.cells.length * 150 + 120;
+          if (!R.reduce) R.hold[e.city + ':' + e.id] = performance.now() + end;
+          e.cells.forEach(([x, y], k) => {
+            const i = T.idx(S, x, y), at = start + k * 150;
             if (!seen(x, y)) return;
             R.addFx({ kind: 'inlay', x, y, color: m.color || '#ffc83d', delay: at, d: 1200 });
             R.addFx({ kind: 'sparkle', x, y, color: '#fff3c9', delay: at + 120, d: 900 });
-            if (S.tiles[i].b || S.tiles[i].city) R.tilePop(i, 'bounce', at);
+            if (!S.tiles[i].city) { R.tilePop(i, 'raise', end); R.addFx({ kind: 'dust', x, y, delay: end, d: 620, big: true }); }
           });
-          const end = start + e.cells.length * 130;
           R.addFx({ kind: 'num', x: e.x, y: e.y, text: m.name, size: 17, color: '#ffe28a', delay: end, d: 1700, lift: 26 });
           F.sfx('mosaic', F.at(e.x, e.y, { t: ms(start), args: [e.cells.length], force: true }));
           if (mine(e.o)) { F.buzz([12, 60, 12, 60, 40], start); setTimeout(() => G.ui.mosaic(e), end); }
           dur = Math.max(dur, end + 700);
           break;
         }
+        case 'keystone':
+          if (seen(e.x, e.y)) {
+            vis++;
+            R.addFx({ kind: 'inlay', x: e.x, y: e.y, color: '#ffd35c', d: 1300 });
+            R.shake(4, 260, 120);
+          }
+          F.sfx('keystone', { force: true, args: [e.n] });
+          if (mine(e.p)) F.buzz([20, 40, 60]);
+          G.ui.grand(e);
+          dur = Math.max(dur, 800);
+          break;
+        case 'grand':
+          if (seen(e.x, e.y)) for (const [x, y] of [[e.x, e.y], ...T.neighbors(S, e.x, e.y)]) R.addFx({ kind: 'inlay', x, y, color: '#ffd35c', delay: 150 + Math.hypot(x - e.x, y - e.y) * 160, d: 1300 });
+          F.sfx('grand', { force: true, args: [e.left] });
+          G.ui.grand(e);
+          dur = Math.max(dur, e.left === T.db.rules.grand.hold ? 1700 : 600);
+          break;
+        case 'grandlost':
+          F.sfx('shatter', { force: true });
+          G.ui.grand(e);
+          break;
         case 'mosaicbroken':
           if (!seen(e.x, e.y)) break;
           R.addFx({ kind: 'shards', x: e.x, y: e.y, color: T.db.mosaics[e.id].color || '#ffc83d', delay: atk ? lastHit : 0, d: 900 });

@@ -156,6 +156,17 @@
     return a ? { resource: a.need.resource, tech: a.tech, free: have.includes(a.tech) } : null;
   };
 
+  // The first drawing of a mosaic in words: "Farm, city and farm"
+  function patternWords(id) {
+    const db = T.db, name = w => ({ road: 'road', city: 'city', anytemple: 'temple' }[w] || (db.buildings[w] || db.terrains[w] || { name: w }).name.toLowerCase());
+    const count = {}; for (const q of db.mosaicShapes[id][0]) if (q[2] !== 'city') count[name(q[2])] = (count[name(q[2])] || 0) + 1;
+    const NUM = ['', 'a', 'two', 'three', 'four', 'five', 'six'], many = w => (w === 'city' ? 'cities' : w + 's');
+    const parts = Object.entries(count).map(([w, n]) => (n === 1 ? (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w : `${NUM[n] || n} ${many(w)}`));
+    const list = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0];
+    const total = Object.values(count).reduce((a, b) => a + b, 0), city = db.mosaicShapes[id][0].some(q => q[2] === 'city');
+    return `Your own mosaic. Put ${list} ${!city ? 'next to each other' : total === 1 ? 'beside a city' : total === 2 ? 'on two sides of a city' : 'around a city'}`;
+  }
+
   /* What sets a tribe apart, worked out from its data: [[label, text], ...]. The tribe picker and the
      wiki both use this, so neither can drift from the rules. */
   T.tribeFacts = function (tribe) {
@@ -166,6 +177,8 @@
     const stars = n => `${n} tessera${n === 1 ? '' : 'e'}`;
     const facts = tribe.power ? [[tribe.power.name, tribe.power.desc]] : [];
     facts.push(['Starts with', `${tech ? tech.name + ' and ' : ''}${/^[aeiou]/i.test(unit.name) ? 'an' : 'a'} ${unit.name.toLowerCase()}`]);
+    const own = db.mosaicIds.find(id => [].concat(db.mosaics[id].tribe || []).some(k => db.tribes[k] === tribe || (db.tribes[k] || {}).name === tribe.name));
+    if (own) facts.push([db.mosaics[own].name, `${patternWords(own)}. ${T.mosaicText(own)}`]);
     const extra = [];
     if (p.startStars) extra.push(`${stars(Math.abs(p.startStars))} ${p.startStars > 0 ? 'more' : 'fewer'} at the start`);
     if (p.techDiscount) extra.push(`every technology costs ${stars(p.techDiscount)} less`);
@@ -520,7 +533,7 @@
   function fits(S, c, t, what) {
     if (what === 'city') return t.city === c.id;
     if (t.o !== c.id || landMark(S, t)) return false;
-    if (what === 'road') return !!t.road;
+    if (what === 'road') return !!t.road && t.b !== 'keystone'; // a keystone has its tile to itself
     if (what === 'anytemple') return !!(t.b && (T.db.buildings[t.b] || {}).temple);
     if (T.db.buildings[what]) return t.b === what;
     return t.t === what && !t.b;
@@ -551,7 +564,7 @@
   };
   // What a season does to a mosaic's income: 2 is double, 0 is nothing
   T.mosaicSeason = function (S, id, season) {
-    const q = season || (T.season(S) || {}).id, m = (T.db.mosaics[id] || {}).season;
+    const q = season || (S && T.season(S) || {}).id, m = (T.db.mosaics[id] || {}).season;
     return q && m && m[q] !== undefined ? m[q] : 1;
   };
   // What a mosaic does, in words. The seasons part comes from its data, and is left out of games without seasons.
@@ -587,6 +600,13 @@
       left: done && S.players[p].grand !== undefined ? Math.max(0, S.players[p].grand + T.db.rules.grand.hold - S.turn) : null,
     };
   };
+  /* The placings still open: each is the list of its stones' tiles. All of them have to be on the capital's
+     own land, and once a stone is down only the placings that use it count, so none is ever wasted. */
+  function grandShapes(S, g) {
+    const c = g.city;
+    return T.db.mosaicShapes[g.id].map(s => { const o = s.find(w => w[2] === 'city'); return s.filter(w => w[2] !== 'city').map(([x, y]) => [c.x + x - o[0], c.y + y - o[1]]); })
+      .filter(s => s.every(([x, y]) => inb(S, x, y) && tile(S, x, y).o === c.id && !landMark(S, tile(S, x, y))) && g.stones.every(([x, y]) => s.some(([a, b]) => a === x && b === y)));
+  }
   function checkGrand(S, p, ev) {
     const pl = S.players[p], g = T.grandState(S, p);
     if (g && g.done && pl.grand === undefined) { pl.grand = S.turn; note(S, 'grand', p, '', g.city.x, g.city.y); ev.push({ type: 'grand', p, x: g.city.x, y: g.city.y, left: T.db.rules.grand.hold }); }
@@ -646,6 +666,8 @@
   /* What a city could still complete: [{ id, cells: [[x, y, what, done]], steps: [{x, y, id, tech}], cost, techs }],
      the closest to done first, at most `per` for each pattern. The interface shows these as hints and the
      computer players build towards them. */
+  // Whether a tile already holds what a pattern asks for there
+  T.patternHas = (S, c, x, y, what) => (what === 'city' ? T.tile(S, x, y).city === c.id : !!fits(S, c, T.tile(S, x, y), what));
   T.mosaicPlans = function (S, c, per) {
     const land = landOf(S, c), used = usedTiles(S, c), out = [], p = c.o, pl = S.players[p];
     // For each tile and word, worked out once: true when it fits already, false when it can't, else how to make it
@@ -714,8 +736,11 @@
       }
       if (best) for (const [q, w] of best.cells) {
         if (w === 'city' || fits(S, c, q, w) || maker(S, c.o, q, w)) continue;
-        const b = base(w);
+        const b = base(w), food = q.r === gr.resource;
         q.t = b.t; q.r = b.r; q.ruin = false;
+        // What the tribe first grows on moves over to a tile the pattern doesn't need
+        const spare = food && land.filter(z => !landMark(S, z) && z.r !== gr.resource && !best.cells.some(([k]) => k === z)).sort((m, k) => (m.r ? 1 : 0) - (k.r ? 1 : 0))[0];
+        if (spare) { spare.t = T.db.resources[gr.resource].terrain; spare.r = gr.resource; spare.ruin = false; }
       }
       // Nothing comes finished: a pattern made of landscape alone keeps at least three tiles to fill in
       for (let guard = 0; guard < 8; guard++) {
@@ -746,11 +771,14 @@
     return c;
   }
 
+  // Takes the free land within the city's reach, and says which tiles those were
   function claim(S, c) {
+    const got = [];
     for (const [x, y] of neighbors(S, c.x, c.y, c.radius)) {
       const q = tile(S, x, y);
-      if (!q.o) q.o = c.id;
+      if (!q.o) { q.o = c.id; got.push(idx(S, x, y)); }
     }
+    return got;
   }
 
   function reveal(S, p, x, y, r) {
@@ -1023,6 +1051,7 @@
       const g = T.grandState(S, p);
       if (!g || t.o !== g.city.id || dist(t.x, t.y, g.city.x, g.city.y) !== 1 || t.b === 'keystone' || t.village) return false;
       if (!g.stones.length && g.kinds < T.db.rules.grand.kinds) return false;
+      if (!grandShapes(S, g).some(s => s.some(([x, y]) => x === t.x && y === t.y))) return false;
     }
     if (need.monument) {
       const done = Object.keys(S.players[p].tasks).length;
@@ -1157,9 +1186,10 @@
     while (c.pop >= c.level + 1) {
       c.pop -= c.level + 1;
       c.level++;
+      let grew;
       if (T.rewardFor(c.level)) c.pending.push(c.level);
-      if (c.level >= (T.db.rules.borderLevel || 99) && c.radius < 2) { c.radius = 2; claim(S, c); reveal(S, c.o, c.x, c.y, 3); }
-      events.push({ type: 'levelup', city: c.id, level: c.level, x: c.x, y: c.y });
+      if (c.level >= (T.db.rules.borderLevel || 99) && c.radius < 2) { c.radius = 2; grew = claim(S, c); reveal(S, c.o, c.x, c.y, 3); }
+      events.push({ type: 'levelup', city: c.id, level: c.level, x: c.x, y: c.y, grew });
     }
   }
 
@@ -1457,6 +1487,8 @@
     }
     // Out of the game: no city left, and none on the road either
     for (const p of S.players) checkElimination(S, p.id, ev);
+    // Knocked out by their own hand, such as by disbanding the caravan with their last city: play passes on
+    if (!S.over && !S.players[S.cur].alive && S.players.some(p => p.alive)) doEnd(S, S.cur, ev);
     checkTasks(S, a.p, ev);
     for (const p of S.players) p.score = T.score(S, p.id);
     checkVictory(S, ev);
@@ -1796,6 +1828,9 @@
     }
     if (S.over) { record(S); ev.push({ type: 'over', over: S.over }); }
   }
+
+  // Drops finished mosaics that no longer exist: a save from an older version, or one whose mod has changed
+  T.tidy = S => { for (const c of Object.values(S.cities)) for (const id of Object.keys(c.mosaics || {})) if (!T.db.mosaicShapes[id]) delete c.mosaics[id]; return S; };
 
   // Lets the hub change who controls a seat, for instance after a save is moved to another phone
   T.setKind = (S, p, kind) => { S.players[p].kind = kind; };

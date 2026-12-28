@@ -295,11 +295,12 @@ const as = (S, p, tribe) => { S.players[p].tribe = tribe; };
   const lay = (x, y) => act(S, { k: 'act', x, y, id: 'keystone' }), round = () => { act(S, { k: 'end' }); act(S, { k: 'end' }); };
   check('grand: not before three kinds of mosaic', !!T.actionBlock(S, 0, 1, 5, 'keystone'));
   T.tile(S, 1, 4).b = 'farm'; T.tile(S, 1, 5).b = 'farm'; T.tile(S, 1, 4).t = T.tile(S, 1, 5).t = 'field';
-  c.mosaics = { granary: [], market: [], palisade: [] }; S.players[1].explored.fill(0);
+  c.mosaics = { granary: [], market: [], palisade: [] }; T.tile(S, 1, 5).road = T.tile(S, 3, 5).road = true; S.players[1].explored.fill(0);
   check('grand: with three, beside the capital only', !T.actionBlock(S, 0, 1, 5, 'keystone') && !T.tileActions(S, 0, 4, 5).some(q => q.id === 'keystone'));
   const e = lay(1, 5).events.find(q => q.type === 'keystone');
   check('grand: everyone hears and sees where', e.n === 1 && e.under === 'farm' && S.players[1].explored[T.idx(S, c.x, c.y)] === 1);
   check('grand: one keystone a turn', /a turn/.test(T.actionBlock(S, 0, 3, 5, 'keystone')));
+  check('grand: the next stones have to line up with the first', !T.tileActions(S, 0, 1, 4).some(q => q.id === 'keystone') && T.tileActions(S, 0, 2, 4).some(q => q.id === 'keystone'));
   round(); lay(3, 5); round(); lay(2, 4); round(); check('grand: three are not enough', T.grandState(S, 0).stones.length === 3 && !T.grandState(S, 0).done);
   const done = lay(2, 6).events.find(q => q.type === 'grand'); check('grand: the fourth finishes it and starts the count', done && done.left === 5 && T.grandState(S, 0).left === 5);
   round(); round(); check('grand: the count goes down', T.grandState(S, 0).left === 3 && !S.over);
@@ -317,6 +318,16 @@ const as = (S, p, tribe) => { S.players[p].tribe = tribe; };
   const own = new Array(S.tiles.length).fill(-1); for (const d of S.hist.d) for (let i = 0; i < d.length; i += 2) own[d[i]] = d[i + 1];
   check('history: played back, it ends with the real map', S.tiles.every((t, i) => own[i] === (t.o && S.cities[t.o] ? S.cities[t.o].o : -1)), S.over);
   check('history: stays small', JSON.stringify(S.hist).length < 20000, JSON.stringify(S.hist).length);
+}
+{
+  const S = game(3); as(S, 0, 'zephari'); S.players[0].techs.devotion = true; const c = settle(S, 0, 8, 5); remove(S, 8, 5); act(S, { k: 'pack', c: c.id });
+  const cap = T.citiesOf(S, 0)[0]; delete S.cities[cap.id]; T.tile(S, cap.x, cap.y).city = null;
+  act(S, { k: 'disband', u: T.unitAt(S, 8, 5).id });
+  check('nomads: disbanding the caravan with the last city ends their game and passes the turn', !S.players[0].alive && S.cur !== 0 && S.players[S.cur].alive);
+}
+{ // Patterns that are gone from the game
+  const S = game(2), c = T.citiesOf(S, 0)[0]; c.mosaics = { milltown: [1, 2], market: [3] }; T.tidy(S);
+  check('old saves: mosaics that no longer exist are dropped', Object.keys(c.mosaics).join() === 'market');
 }
 console.log(bad ? `FAILED ${bad}` : 'ALL PASSED');
 process.exit(bad ? 1 : 0);

@@ -46,7 +46,8 @@ const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'site', 'assets',
 
   // A game some turns in. Player 0 is ours; the computer has played everyone so far.
   await page.evaluate(() => {
-    const S = T.newGame({ size: 14, map: 'continents', seed: 21, mode: 'conquest', players: ['solmere', 'vorn', 'ixara', 'frostmark'].map((t, i) => ({ tribe: t, kind: i ? 'ai' : 'human' })) });
+    const S = T.newGame({ size: 14, map: 'continents', seed: 18, mode: 'conquest', players: ['solmere', 'vorn', 'ixara', 'frostmark']
+      .map(t => ({ tribe: t, kind: 'ai' })) });
     let memo = {}, last = -1; // up to the summer of the second year
     for (let k = 0; k < 6000 && S.turn < 21; k++) {
       if (S.cur !== last) { memo = {}; last = S.cur; }
@@ -54,6 +55,7 @@ const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'site', 'assets',
       if (!r.ok) T.apply(S, { k: 'end', p: S.cur });
     }
     while (S.cur !== 0) T.apply(S, { k: 'end', p: S.cur });
+    S.players[0].kind = 'human';
     S.players[0].stars = 14;
     // Lift the clouds around our cities and units, so the shot shows land
     for (const c of T.citiesOf(S, 0)) T.reveal(S, 0, c.x, c.y, 4);
@@ -108,6 +110,24 @@ const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'site', 'assets',
   await wait(600);
   await shot('winter');
 
+  // A finished Grand Mosaic around our capital
+  await page.evaluate(() => {
+    const S = T.Game.S, c = T.citiesOf(S, 0).find(q => T.isCapitalOf(S, q)); S.turn = 21; S.players[0].stars = 100;
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const x = c.x + dx, y = c.y + dy, u = T.unitAt(S, x, y); if (u) { T.tile(S, x, y).u = null; delete S.units[u.id]; }
+      S.players[0].laid = undefined; T.apply(S, { k: 'act', p: 0, x, y, id: 'keystone' });
+    }
+    T.UI.onTap(-1, -1); T.UI.refresh(); T.Render.centerOn(c.x, c.y);
+  });
+  await wait(1200);
+  await shot('grand');
+
+  // The end of the game, played back
+  await page.evaluate(() => { const S = T.Game.S; for (let i = 0; i < 80 && !S.over; i++) T.apply(S, { k: 'end', p: S.cur }); T.Game.tick(); });
+  await wait(5200);
+  await shot('replay');
+  await page.evaluate(() => document.querySelectorAll('.sheet').forEach(e => e.remove()));
+
   await page.evaluate(async () => { await T.Game.leave(); T.UI.hideHud(); await T.UI.showMenu(); });
   await click('Map editor');
   await wait(300);
@@ -128,7 +148,7 @@ const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'site', 'assets',
       g.drawImage(img, 20 + i * 305, 20, 285, 600);
     }
     return c.toDataURL('image/webp', 0.86);
-  }, ['title', 'game', 'mosaics', 'winter'].map(n => shots[n].toString('base64')));
+  }, ['title', 'game', 'mosaics', 'grand'].map(n => shots[n].toString('base64')));
   fs.writeFileSync(path.join(OUT, 'card.webp'), Buffer.from(card.split(',')[1], 'base64'));
 
   // Site icons, from the app icon

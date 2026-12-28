@@ -131,6 +131,7 @@
       if (!q.name) errors.push(`Mosaic "${id}" needs a name.`);
       if (!Array.isArray(q.grids) || !q.grids.length || !q.grids.every(Array.isArray)) { errors.push(`Mosaic "${id}" needs "grids": a list of drawings, each a list of rows.`); continue; }
       for (const w of new Set(q.grids.flat().join(' ').trim().split(/\s+/))) if (!WORDS.includes(w) && !db.buildings[w] && !db.terrains[w]) errors.push(`Mosaic "${id}" uses "${w}", which is not a building or terrain.`);
+      for (const tr of [].concat(q.tribe || [])) if (!db.tribes[tr]) errors.push(`Mosaic "${id}" belongs to unknown tribe "${tr}".`);
       if (q.effect && q.effect.unit && !db.units[q.effect.unit]) errors.push(`Mosaic "${id}" gives unknown unit "${q.effect.unit}".`);
     }
     if (c.seasons !== undefined) {

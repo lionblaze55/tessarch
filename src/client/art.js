@@ -91,7 +91,7 @@
   function shadow(g, x, y, w) {
     poly(g, 'rgba(10,30,30,.22)', x - w, y, x - w * 0.5, y - w * 0.3, x + w * 0.5, y - w * 0.3, x + w, y, x + w * 0.5, y + w * 0.3, x - w * 0.5, y + w * 0.3);
   }
-  A.poly = poly; A.box = box; A.gem = gem;
+  A.poly = poly; A.box = box; A.gem = gem; A.pyramid = pyramid; A.gable = gable; A.shadow = shadow; A.mix = mix;
 
   function jitter(v, i) { return ((v * 7 + i * 13) % 9 - 4); }
 
@@ -401,6 +401,16 @@
       gable(g, 0, -11, 22, 11, col);
       gem(g, 0, -24, 3, '#79e4e0');
     },
+    // One of the four corners of a Grand Mosaic: a cut stone with a band of gold
+    keystone(g, col) {
+      box(g, 0, 14, 22, 5, '#cfc6ae');
+      box(g, 0, 9, 16, 5, '#e6dec8');
+      poly(g, shade(col, 0.12), -11, 4, 0, 10, 0, -30, -8, -36);
+      poly(g, shade(col, -0.22), 11, 4, 0, 10, 0, -30, 8, -36);
+      poly(g, shade(col, 0.3), -8, -36, 0, -30, 8, -36, 0, -42);
+      poly(g, '#ffd35c', -10.4, -4, 0, 2, 0, -5, -9.6, -11);
+      poly(g, '#d99a22', 10.4, -4, 0, 2, 0, -5, 9.6, -11);
+    },
     monument(g, col) {
       box(g, 0, 12, 16, 6, '#b9b4a2');
       poly(g, '#ded9c6', -8, 8, 0, 12, 8, 8, 4, -36, 0, -42, -4, -36);
@@ -413,7 +423,7 @@
     for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; p.push(x + Math.cos(a) * q, y + Math.sin(a) * q); }
     poly(g, col, ...p);
   }
-  A.star = star;
+  A.star = star; A.tree = tree;
   // The currency, drawn on the map: one cut gold stone
   A.tessera = function (g, x, y, r) {
     poly(g, '#7a4d00', x - r, y, x, y - r, x + r, y, x, y + r);
@@ -467,10 +477,26 @@
     poly(g, shade(cl.ground || '#b0a890', -0.1), -26, 0, 0, -15, 26, 0, 0, 15);
     const spots = [[0, -13], [-17, -4], [17, -4], [0, 3], [-10, 10], [12, 10], [-26, 3], [26, 3]];
     const n = Math.min(spots.length, level + 1);
+    const plaza = Math.min(10, level * 1.6);
+    poly(g, shade(cl.ground || '#b0a890', -0.18), -36 - plaza * 0.5, 0, 0, -21 - plaza * 0.3, 36 + plaza * 0.5, 0, 0, 21 + plaza * 0.3);
     const chosen = spots.slice(0, n).sort((a, b) => a[1] - b[1]);
-    chosen.forEach(([x, y], i) => house(g, x, y, 1.12 + Math.min(0.4, level * 0.04) + (i === 0 ? 0.25 : 0), style, i % 2 ? shade(col, -0.12) : col));
+    // The hall in the middle gains a storey at level 3, a second at 5, and a golden roof at 7
+    const hall = level >= 7 ? 3 : level >= 5 ? 2 : level >= 3 ? 1 : 0;
+    chosen.forEach(([x, y], i) => {
+      const s = 1.12 + Math.min(0.4, level * 0.04) + (i === 0 ? 0.25 : 0);
+      if (i === 0 && hall) {
+        const w = 10 + hall * 1.6, fh = 11;
+        for (let k = 0; k < Math.min(2, hall); k++) {
+          box(g, x, y - k * (fh + 3), w - k * 2.5, fh, k ? '#efe6cf' : '#ddd0b2');
+          box(g, x, y - k * (fh + 3) - fh, w - k * 2.5 + 1.6, 3, shade(col, k ? 0.1 : -0.05));
+          for (const q of [-0.62, -0.28]) poly(g, '#5d4a35', x + q * w, y - k * (fh + 3) + (1 + q) * w * 0.58 - 3, x + q * w + 2.6, y - k * (fh + 3) + (1 + q) * w * 0.58 - 1.6, x + q * w + 2.6, y - k * (fh + 3) + (1 + q) * w * 0.58 - 7.6, x + q * w, y - k * (fh + 3) + (1 + q) * w * 0.58 - 9);
+        }
+        const top = y - Math.min(2, hall) * (fh + 3);
+        pyramid(g, x, top, w - (hall > 1 ? 1.5 : 0), hall === 3 ? 20 : 14, hall === 3 ? '#ffcf4a' : col);
+      } else house(g, x, y, s, style, i % 2 ? shade(col, -0.12) : col);
+    });
     if (opts.capital) {
-      const y0 = -13;
+      const y0 = -13 - [0, 12, 24, 30][hall];
       poly(g, '#3a3027', -1.2, y0 - 20, 1.2, y0 - 20, 1.2, y0 - 52, -1.2, y0 - 52);
       poly(g, col, 1, y0 - 52, 20, y0 - 45, 1, y0 - 38);
       poly(g, shade(col, -0.25), 1, y0 - 45, 20, y0 - 45, 1, y0 - 38);
@@ -478,21 +504,21 @@
     }
   }
 
-  function walls(g, col) {
+  function walls(g, col, stone) {
     const seg = (a, b, c, d) => {
       const h = 7;
       const dark = c > a && d > b ? -0.35 : -0.2;
-      poly(g, shade('#b8b2a0', dark), a, b, c, d, c, d - h, a, b - h);
-      poly(g, shade('#b8b2a0', 0.15), a, b - h, c, d - h, c + (a < c ? -2 : 2), d - h - 2, a + (a < c ? 2 : -2), b - h - 2);
+      poly(g, shade(stone, dark), a, b, c, d, c, d - h, a, b - h);
+      poly(g, shade(stone, 0.15), a, b - h, c, d - h, c + (a < c ? -2 : 2), d - h - 2, a + (a < c ? 2 : -2), b - h - 2);
     };
     seg(-38, 0, 0, 22); seg(0, 22, 38, 0);
-    for (const [x, y] of [[-38, 0], [38, 0], [0, 22]]) { box(g, x, y, 4, 12, '#b8b2a0'); box(g, x, y - 12, 4.6, 2.5, col); }
+    for (const [x, y] of [[-38, 0], [38, 0], [0, 22]]) { box(g, x, y, 4, 12, stone); box(g, x, y - 12, 4.6, 2.5, col); }
   }
-  function wallsBack(g, col) {
+  function wallsBack(g, col, stone) {
     const h = 7;
-    poly(g, shade('#b8b2a0', -0.1), -38, 0, 0, -22, 0, -22 - h, -38, -h);
-    poly(g, shade('#b8b2a0', -0.25), 38, 0, 0, -22, 0, -22 - h, 38, -h);
-    box(g, 0, -22, 4, 12, '#b8b2a0'); box(g, 0, -34, 4.6, 2.5, col);
+    poly(g, shade(stone, -0.1), -38, 0, 0, -22, 0, -22 - h, -38, -h);
+    poly(g, shade(stone, -0.25), 38, 0, 0, -22, 0, -22 - h, 38, -h);
+    box(g, 0, -22, 4, 12, stone); box(g, 0, -34, 4.6, 2.5, col);
   }
 
   function village(g, cl) {
@@ -788,15 +814,20 @@
       else { box(g, 0, 8, 16, 14, '#cfc5ad'); pyramid(g, 0, -6, 19, 13, tribe.color); }
     });
   };
+  // For src/client/landmarks.js: a cached sprite, unless a texture pack has its own
+  A.cached = (keys, id, box2, paint) => { const o = override(keys); return o ? fromImage(o) : sprite(id, box2, paint); };
+  A.climate = tribeId => climate(T.db.tribes[tribeId] || {});
   A.city = function (level, tribeId, capital) {
     const lv = Math.min(level, 8);
     const o = override([`city.${lv}.${tribeId}`, `city.${tribeId}`, `city.${lv}`, 'city']);
     if (o) return fromImage(o);
     const tribe = T.db.tribes[tribeId] || Object.values(T.db.tribes)[0];
-    return sprite(`c.${lv}.${tribeId}.${capital ? 1 : 0}${A.season || ''}`, [-42, -82, 44, 28], g => city(g, lv, tribe, { capital, climate: climate(tribe) }));
+    return sprite(`c.${lv}.${tribeId}.${capital ? 1 : 0}${A.season || ''}`, [-46, -116, 46, 30], g => city(g, lv, tribe, { capital, climate: climate(tribe) }));
   };
-  A.wallsFront = (tribeId) => sprite('wf.' + tribeId, [-46, -18, 46, 30], g => walls(g, (T.db.tribes[tribeId] || {}).color || '#888'));
-  A.wallsBack = (tribeId) => sprite('wb.' + tribeId, [-44, -42, 44, 6], g => wallsBack(g, (T.db.tribes[tribeId] || {}).color || '#888'));
+  // Stone walls, or timber ones around a city with a palisade
+  const wallOf = wood => (wood ? '#9a7448' : '#b8b2a0');
+  A.wallsFront = (tribeId, wood) => sprite(`wf.${tribeId}.${!!wood}`, [-46, -18, 46, 30], g => walls(g, (T.db.tribes[tribeId] || {}).color || '#888', wallOf(wood)));
+  A.wallsBack = (tribeId, wood) => sprite(`wb.${tribeId}.${!!wood}`, [-44, -42, 44, 6], g => wallsBack(g, (T.db.tribes[tribeId] || {}).color || '#888', wallOf(wood)));
   A.unit = function (type, tribeId) {
     const o = override([`unit.${type}.${tribeId}`, `unit.${type}`]);
     if (o) { const s0 = fromImage({ ...o, w: o.w || 56, ay: o.ay === undefined ? 4 : o.ay }); return s0; }
@@ -864,6 +895,7 @@
     for (const id of Object.keys(T.db.resources)) out.push(`resource.${id}`);
     for (const id of Object.keys(T.db.buildings)) out.push(`building.${id}`);
     for (const id of Object.keys(T.db.units)) out.push(`unit.${id}`);
+    for (const id of T.db.mosaicIds) out.push(`mosaic.${id}`);
     for (const tr of T.db.tribeIds) out.push(`unit.warrior.${tr}`, `city.${tr}`, `portrait.${tr}`);
     for (let i = 1; i <= 8; i++) out.push(`city.${i}`);
     out.push('city', 'village', 'ruin', 'cloud', 'ice');

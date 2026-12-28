@@ -32,7 +32,7 @@
   };
   function layout() {
     const find = ch => { const y = MAP.findIndex(row => row.includes(ch)); return [MAP[y].indexOf(ch), y]; };
-    return { format: T.MAP_FORMAT, name: 'Tutorial', size: MAP.length, tiles: MAP.join('').split('').map(ch => ({ ...TILES[ch] })), starts: [find('A'), find('B')] };
+    return { format: T.MAP_FORMAT, name: 'Tutorial', size: MAP.length, tiles: MAP.join('').split('').map(ch => ({ ...TILES[ch] })), starts: [find('A'), find('B')], help: false }; // the map is laid out by hand
   }
 
   async function start() {
@@ -272,7 +272,8 @@
       h('h3', {}, 'You know the basics'),
       h('p', {}, 'A few things to try next:'),
       h('ul.plain', {},
-        h('li', {}, 'Tap your city, then Mosaics, to see every pattern and where it would fit.'),
+        h('li', {}, 'Tap your city, then Mosaics, to see every pattern and where it would fit. Start with Terraces, which only your tribe can build.'),
+        h('li', {}, 'There are two ways to win: be the last tribe standing, or build a Grand Mosaic around your capital and hold it for five turns.'),
         h('li', {}, 'Watch the season at the top of the screen. In winter the shallows freeze and armies walk across.'),
         h('li', {}, 'Every tribe has a power of its own. As Solmere, the fruit you gather grows back.'),
         h('li', {}, 'Leave a unit in cities near an enemy. An empty city can be captured.'),

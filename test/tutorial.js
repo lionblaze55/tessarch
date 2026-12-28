@@ -59,7 +59,7 @@ const URL = 'file://' + path.join(__dirname, '../dist/index.html');
   if (seen) console.log(seen.map((t, i) => `   ${i + 1}. ${t}`).join('\n'));
   await p.screenshot({ path: out + '/tutorial-end.png' });
   await click(p, 'Keep playing');
-  check('mosaic: the lesson builds one', await p.evaluate(() => !!T.citiesOf(T.Game.S, 0)[0].mosaics.granary));
+  check('mosaic: the lesson builds one', await p.evaluate(() => !!T.citiesOf(T.Game.S, 0)[0].mosaics.granary), await p.evaluate(() => { const c = T.citiesOf(T.Game.S, 0)[0]; return [c.mosaics, c.earned, T.Game.S.tiles.filter(t => t.b).map(t => [t.x, t.y, t.b])]; }));
   check('after: the game goes on as a normal one', await p.evaluate(() => !T.Game.S.tutorial && T.Game.S.seasons && !T.Game.S.over && T.Game.scripted(T.Game.S) === null) && await p.locator('.coach').count() === 0);
   const foe = await p.evaluate(() => T.citiesOf(T.Game.S, 1).length + T.unitsOf(T.Game.S, 1).length);
   await click(p, 'End turn');

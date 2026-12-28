@@ -27,6 +27,7 @@
     tech: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l4 4-2 2v3h4l2-2 2 4-4 3h-3v2l2 2-5 4-5-4 2-2v-2H7l-4-3 2-4 2 2h4V8L9 6z"/></svg>',
     score: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 21V11h5v10zM10 21V3h4v18zM16 21v-7h5v7z"/></svg>',
     next: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l10 10-10 10L2 12zm0 5l-5 5 5 5 5-5z"/></svg>',
+    replay: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4V0L5 6l7 6V8a5 5 0 1 1-5 5H3a9 9 0 1 0 9-9z"/></svg>',
     fit: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l10 6v8l-10 6-10-6V8zm0 3.6L6 9l6 3.5L18 9zM5 11v3.7l6 3.5v-3.6z"/></svg>',
     close: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 2l7 7 7-7 3 3-7 7 7 7-3 3-7-7-7 7-3-3 7-7-7-7z"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 3l3 3-4 4h12v4H10l4 4-3 3-9-9z"/></svg>',

@@ -1,6 +1,6 @@
 # Tessarch Modding Reference
 
-For Tessarch 2.0
+For Tessarch 2.1
 
 A Tessarch mod is one JSON object that is deep-merged over the core rules, so a mod states only what it adds or changes. The core game ships in the same format: open **Mods**, then **Export the core rules as a mod template** to get every default value as a starting file.
 
@@ -115,6 +115,7 @@ Installed mods live in the browser's own storage (IndexedDB, falling back to loc
 | `unitCapBonus` | 1 | A city supports level + this many units. |
 | `borderLevel` | 3 | City level at which borders grow to two tiles. |
 | `citySpacing` | 3 | Smallest distance from a new city (a caravan settling, a floating city) to any other city or village. |
+| `grand` | `{ "kinds": 3, "hold": 5 }` | The Grand Mosaic: different mosaics needed before the first keystone, and the turns it has to stand to win. |
 | `pillageStars` | 2 | Tesserae for pillaging a building. |
 | `villageDensity` | 22 | Map generator: about one village per this many land tiles. |
 | `ruinDensity` | 70 | Map generator: about one ruin per this many tiles. |
@@ -176,7 +177,7 @@ These perks are the rules behind the core tribes' powers. Any tribe can use them
 | `copyTech` | `{ "every" }` | One free technology per that many turns, from a tribe it has met. | Ophira |
 | `freeze` | `true` | Water with `freezes: true` next to the tribe's land units turns to ice for a while. | Frostmark |
 | `snare` | list of terrain ids | A rival that enters this terrain inside the tribe's borders can't act again that turn. | Ixara |
-| `actions` | action id to partial action | Merged over that action for this tribe only, such as `{ "fish": { "cost": 1 } }`. Use `"tech": null` to make it available from the start. | Brannoch, Frostmark, Ixara |
+| `actions` | action id to partial action | Merged over that action for this tribe only, such as `{ "fish": { "cost": 1 } }`. Use `"tech": null` to make it available from the start. | Brannoch, Frostmark, Ixara, Ophira, Vorn |
 
 ### Growth guarantee
 
@@ -411,16 +412,17 @@ A mosaic is a pattern of tiles around a city that gives it a bonus. Each entry i
 
 ```json
 "mosaics": {
-  "milltown": {
-    "name": "Mill town",
-    "desc": "+2 tesserae a turn",
-    "color": "#f0dfa8",
+  "granary": {
+    "name": "Granary",
+    "desc": "+3 growth, once. +1 tessera a turn",
+    "color": "#e8c548",
+    "season": { "autumn": 3 },
     "grids": [
-      ["farm windmill farm"],
-      ["farm windmill", ". farm"],
-      ["farm . .", ". windmill .", ". . farm"]
+      ["farm farm"],
+      ["farm .", ". farm"],
+      ["farm windmill"]
     ],
-    "effect": { "income": 2 }
+    "effect": { "pop": 3, "income": 1 }
   }
 }
 ```
@@ -449,6 +451,29 @@ Core cities have a border of one tile, then two, so a drawing wider than 5 can n
 | `park` | +N parks, each worth `score.park` | while it stands |
 | `pop` | +N population | once per city |
 | `unit` | a unit of this id joins | once per city |
+| `discount` | `{ unit id: N }`: these units cost N less in this city | while it stands |
+| `regrow` | harvested resources of a tribe with the `regrow` perk come back after N turns | while it stands |
+| `gate` | `true`: units that tunnel out of this city can move again | while it stands |
+| `thorns` | rivals on `snare` terrain in this city's borders lose N health at the start of its owner's turn | while it stands |
+| `bounty` | +N tesserae for every kill, for a tribe with the `bounty` perk | while any city has it |
+| `ambush` | +N attack for units striking from `hideIn` terrain | while any city has it |
+| `colony` | new floating cities start at level N | while any city has it |
+| `copyEvery` | the wait between copied technologies becomes N turns | while any city has it |
+| `freePack` | `true`: packing up a city is free | while any city has it |
+| `glide` | `true`: moving from ice to ice costs half | while any city has it |
+
+Two more fields shape who can build a pattern and what it earns:
+
+- `tribe`: a tribe id, or a list of them. Only cities of those tribes can have the mosaic, and every capital of the tribe starts
+  with room for it. Give a new tribe a pattern of its own this way.
+- `season`: season ids with a number that multiplies `income` in that season, such as `{ "summer": 2, "winter": 0 }`. The game adds
+  "Pays double in summer" to the description by itself, so leave it out of `desc`.
+
+The mosaic with `"grand": true` is the Grand Mosaic. It belongs to capitals and uses the `keystone` building. In a conquest game it
+wins after `rules.grand.hold` turns. To play without it, remove `grand` under `mosaics`.
+
+On the map, a finished mosaic gets a shared floor and a gold outline. A texture pack can give any mosaic a building of its
+own with the key `mosaic.<id>`, drawn between its tiles, or `mosaic.<id>.<word>` for one kind of tile, such as `mosaic.market.road`.
 
 A mosaic breaks when any tile stops matching. The computer players read the same data and build towards modded patterns
 without extra setup. To take a mosaic out, list its id under `remove`.
@@ -614,6 +639,7 @@ Images go in `textures` (in a mod or a texture pack) under a texture key. The mo
 | `building.<id>.<tribe>`, then `building.<id>` | A building. |
 | `unit.<id>.<tribe>`, then `unit.<id>` | A unit. |
 | `city.<level>.<tribe>`, `city.<tribe>`, `city.<level>`, `city` | A city, levels 1–8. |
+| `mosaic.<id>`, `mosaic.<id>.<word>` | What a finished mosaic looks like, between its tiles or on one of them. |
 | `village.<tribe>`, `village`, `ruin`, `cloud`, `ice` | Villages, ruins, the clouds over land nobody has seen, and frozen water. |
 | `portrait.<tribe>` | The tribe picture in menus. |
 
@@ -655,6 +681,7 @@ The game validates a mod when it is installed, after merging it over the core ru
 | `The core terrain "x" cannot be removed.` | Change its fields instead. |
 | `The "warrior" unit cannot be removed…` / `At least one tribe must remain.` | Keep them. |
 | `Mosaic "x" needs "grids"…` / `uses "y", which is not a building or terrain.` | Draw each pattern as a list of rows, using the words listed under [Mosaics](#mosaics). |
+| `Mosaic "x" belongs to unknown tribe "y".` | Use the id of a tribe in the base game or in this mod. |
 | `Season N needs an id, a name and a whole number of turns.` | Fill in the missing field. |
 
 ### Warnings
@@ -919,6 +946,7 @@ This section is written for a language model asked to produce a Tessarch mod. Fo
 | Tech tier | 1–3 | A tier-1 tech that unlocks a unit stronger than a warrior |
 | Tribe start bonus | One of: a tech, a unit, or ±3 tesserae | Two or more bonuses stacked |
 | Tribe power | One special perk, with `power` text that says plainly what it does | More than one, or a power with no drawback in play |
+| Tribe mosaic | 1 or 2 buildings the tribe can reach by turn 8; +1 tessera a turn and a stronger power | Needs a tier-3 technology, or helps before turn 3 |
 | Mosaic | 2 or 3 tiles; +2 or +3 tesserae a turn, or one lasting bonus | +4 a turn, or a strong bonus from tier-1 buildings alone |
 
 A rough unit value is (atk + def + mv + hp / 5) / cost. Core trainable units sit between about 0.75 (shade) and 3.5 (warrior). Computer players train new units and research new techs without extra setup; they favour techs that harvest resources they own.

@@ -8,6 +8,10 @@
   R.S = null; R.viewer = 0; R.sel = null; R.reach = null; R.targets = null; R.hint = null; R.plan = null;
   R.fx = []; R.unitAnim = {}; R.onTap = null; R.reduce = false; R.demo = false;
   R.ufx = {}; R.tfx = {};
+  // Things that change a moment after the rules did, so they can be seen happening. All times in ms.
+  R.grow = {};  // city tile -> { from: level, t0 }: the old city is drawn until then
+  R.claim = {}; // tile -> when a widening border reaches it
+  R.hold = {};  // 'city:mosaic' -> when its separate buildings turn into a landmark
   let dirty = true, running = false, lastFrame = 0, idleOnly = false;
   let shakes = [], cloudFx = {}, prevExpl = null, prevS = null, prevViewer = -1;
   let selT0 = 0, lastSelKey = '', reachT0 = 0, lastReach = null;
@@ -222,7 +226,7 @@
     requestAnimationFrame(loop);
     if (!R.S) return;
     const animating = R.fx.length || Object.keys(R.unitAnim).length || R._pan || shakes.length ||
-      Object.keys(R.ufx).length || Object.keys(R.tfx).length || Object.keys(cloudFx).length || now - selT0 < 260 || now - reachT0 < 700;
+      Object.keys(R.ufx).length || Object.keys(R.tfx).length || Object.keys(cloudFx).length || Object.keys(R.claim).length || Object.keys(R.hold).length || Object.keys(R.grow).length || now - selT0 < 260 || now - reachT0 < 700;
     if (R._pan) {
       cam.x += (R._pan.x - cam.x) * R._pan.k * (R.reduce ? 5 : 1);
       cam.y += (R._pan.y - cam.y) * R._pan.k * (R.reduce ? 5 : 1);
@@ -310,9 +314,11 @@
         if (flat && T.flooded(S, t)) A.draw(g, A.flood(t.v || 0), sx, sy);
       }
     }
+    findMosaics(now);
+    drawFloors(vis, isExplored);
     drawRoads(vis, isExplored);
-    drawBorders(vis, isExplored);
-    drawMosaics(vis, isExplored);
+    drawBorders(vis, isExplored, now);
+    drawRims(vis, isExplored);
     drawHighlightsUnder(vis);
 
     // Pass 3: everything standing, back to front
@@ -331,6 +337,7 @@
         }
       }
     }
+    drawGrandLight(vis, isExplored, now);
     drawCityLabels(vis, isExplored);
     drawTargets(vis, now);
     drawFx(now);
@@ -346,6 +353,8 @@
       if (!f.lunge && !f.hit && !f.drop && !f.pop) delete R.ufx[id];
     }
     for (const i of Object.keys(R.tfx)) if (now > R.tfx[i].t0 + 620) delete R.tfx[i];
+    for (const m of [R.claim, R.hold]) for (const k of Object.keys(m)) if (now >= m[k]) { delete m[k]; dirty = true; }
+    for (const k of Object.keys(R.grow)) if (now >= R.grow[k].t0) { delete R.grow[k]; dirty = true; }
     idleOnly = R._idle;
   }
 
@@ -353,16 +362,19 @@
   function tileScale(i, now) {
     const f = R.tfx[i];
     if (!f) return 1;
-    const k = (now - f.t0) / (f.kind === 'grow' ? 600 : 480);
+    const k = (now - f.t0) / (f.kind === 'bounce' ? 480 : 600);
     if (k < 0) return f.kind === 'grow' ? 0.001 : 1;
     if (k >= 1) return 1;
+    if (f.kind === 'raise') return 0.55 + 0.45 * elasticOut(k);
     return f.kind === 'grow' ? Math.max(0.001, elasticOut(k)) : 1 + Math.sin(k * Math.PI) * 0.16 * (1 - k * 0.5);
   }
   function drawTileObjects(t, x, y, sx, sy, now, i) {
     const S = R.S;
     const tribeId = T.climateOf(S, t);
     const ts = tileScale(i, now);
-    if (t.t === 'forest' || t.t === 'mountain') {
+    const part = parts.get(i), owned = t.o && S.cities[t.o] ? S.players[S.cities[t.o].o].tribe : tribeId;
+    const lm = part && A.landmark(part.id, t, owned);
+    if (t.t === 'mountain' || (t.t === 'forest' && !lm)) {
       if (!t.b || t.b === 'peaktemple' || t.b === 'mine' || t.b === 'lumberhut' || t.b === 'foresttemple') {
         const spr = A.terrain(t, tribeId, 0);
         if (ts === 1) A.draw(g, spr, sx, sy); else { g.save(); g.translate(sx, sy + 12); g.scale(ts, ts); A.draw(g, spr, 0, -12); g.restore(); }
@@ -372,21 +384,29 @@
     if (t.ruin) A.draw(g, A.ruin(), sx, sy);
     if (t.village) A.draw(g, A.village(tribeId), sx, sy);
     const yoff = T.db.terrains[t.t] && T.db.terrains[t.t].water ? 6 : 0;
-    if (t.b) {
-      const owner = t.o && S.cities[t.o] ? S.players[S.cities[t.o].o].tribe : tribeId;
-      const spr = A.building(t.b, owner);
+    if (t.b || lm) {
+      const spr = lm || A.building(t.b, owned);
       if (ts === 1) A.draw(g, spr, sx, sy + yoff); else { g.save(); g.translate(sx, sy + yoff + 12); g.scale(ts, ts); A.draw(g, spr, 0, -12); g.restore(); }
+    }
+    for (const m of mids.get(i) || []) {
+      const crowd = m.cells.some(q => S.tiles[q].u && q !== i);
+      if (crowd) g.globalAlpha = 0.55; // somebody is standing behind it
+      const [mx, my] = toScreen(m.x, m.y);
+      if (ts === 1) A.draw(g, m.spr, mx, my); else { g.save(); g.translate(mx, my + 12); g.scale(ts, ts); A.draw(g, m.spr, 0, -12); g.restore(); }
+      g.globalAlpha = 1;
     }
     if (t.city) {
       const c = S.cities[t.city];
       if (c) {
         const owner = S.players[c.o].tribe;
         const walled = T.walled(S, c), parks = c.parks + T.mosaicEffect(S, c, 'park');
-        if (walled) A.draw(g, A.wallsBack(owner), sx, sy);
-        const spr = A.city(c.level, owner, T.isCapitalOf(S, c));
+        const wood = !c.walls;
+        if (walled) A.draw(g, A.wallsBack(owner, wood), sx, sy);
+        const old = R.grow[i];
+        const spr = A.city(old && now < old.t0 ? old.from : c.level, owner, T.isCapitalOf(S, c));
         if (ts === 1) A.draw(g, spr, sx, sy); else { g.save(); g.translate(sx, sy + 14); g.scale(ts, ts * (2 - Math.min(1.1, ts) * 0.98)); A.draw(g, spr, 0, -14); g.restore(); }
         if (parks) for (let k = 0; k < Math.min(parks, 2); k++) A.gem(g, sx - 26 + k * 52, sy + 3, 6, '#4f9e45');
-        if (walled) A.draw(g, A.wallsFront(owner), sx, sy);
+        if (walled) A.draw(g, A.wallsFront(owner, wood), sx, sy);
       }
     }
     const u = t.u && S.units[t.u];
@@ -520,9 +540,9 @@
     }
   }
 
-  function drawBorders(vis, isExplored) {
+  function drawBorders(vis, isExplored, now) {
     const S = R.S, n = S.size;
-    const ownerOf = t => (t.o && S.cities[t.o] ? S.cities[t.o].o : -1);
+    const ownerOf = t => (t.o && S.cities[t.o] && !(R.claim[t.y * n + t.x] > now) ? S.cities[t.o].o : -1);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const i = y * n + x, t = S.tiles[i], o = ownerOf(t);
       if (o < 0 || !isExplored(i)) continue;
@@ -546,20 +566,87 @@
     }
   }
 
-  // Finished mosaics are inlaid with gold, in the pattern's own colour
-  function drawMosaics(vis, isExplored) {
+  // ---------- Finished mosaics ----------
+  /* Worked out at the start of each frame: `parts` says which mosaic a tile is part of, `mids` which
+     buildings stand between tiles (listed under the tile in front), and `joined` the tiles of each city
+     that form one place together. */
+  let parts = new Map(), mids = new Map(), joined = [];
+  function findMosaics(now) {
     const S = R.S, n = S.size;
-    for (const c of Object.values(S.cities)) for (const [id, cells] of Object.entries(c.mosaics || {})) {
-      const m = T.db.mosaics[id]; if (!m) continue;
-      for (const i of cells) {
-        if (!isExplored(i)) continue;
-        const t = S.tiles[i], [sx, y0] = toScreen(i % n, Math.floor(i / n));
-        if (!vis(sx, y0)) continue;
-        const sy = T.db.terrains[t.t] && T.db.terrains[t.t].water ? y0 + 6 : y0;
-        g.lineJoin = 'round';
-        g.strokeStyle = 'rgba(70,45,5,.35)'; g.lineWidth = 4.5; diamond(sx, sy, 0.86); g.stroke();
-        g.strokeStyle = '#ffd35c'; g.lineWidth = 2.4; diamond(sx, sy, 0.86); g.stroke();
+    parts = new Map(); mids = new Map(); joined = [];
+    for (const c of Object.values(S.cities)) {
+      const set = new Set(), links = [];
+      for (const [id, cells] of Object.entries(c.mosaics || {})) {
+        if (!T.db.mosaics[id] || !cells.length || R.hold[c.id + ':' + id] > now) continue;
+        const home = c.y * n + c.x, all = T.db.mosaicShapes[id] && T.db.mosaicShapes[id][0].some(q => q[2] === 'city') ? [...cells, home] : cells;
+        for (const i of cells) { parts.set(i, { id, c }); set.add(i); }
+        if (all.length > cells.length) set.add(home);
+        const floor = A.landmarkFloor(id);
+        for (const a of all) for (const b of all) if (a < b && T.dist(a % n, Math.floor(a / n), b % n, Math.floor(b / n)) === 1) links.push([a, b, floor]);
+        const spr = A.landmarkMid(id, S.players[c.o].tribe);
+        if (spr) {
+          const front = cells.reduce((p, q) => (q % n + Math.floor(q / n) >= p % n + Math.floor(p / n) ? q : p));
+          const at = { spr, cells, x: cells.reduce((k, q) => k + q % n, 0) / cells.length, y: cells.reduce((k, q) => k + Math.floor(q / n), 0) / cells.length };
+          mids.set(front, [...(mids.get(front) || []), at]);
+        }
       }
+      if (set.size) joined.push({ set, links });
+    }
+  }
+  const level0 = i => { const t = R.S.tiles[i], [sx, sy] = toScreen(t.x, t.y), wet = T.db.terrains[t.t] && T.db.terrains[t.t].water; return [sx, wet ? sy + 6 : sy, wet]; };
+  // The shared floor: every tile of a mosaic, and a path wherever two of them only touch at a corner
+  function drawFloors(vis, isExplored) {
+    for (const { set, links } of joined) {
+      for (const i of set) {
+        const part = parts.get(i), floor = part && A.landmarkFloor(part.id);
+        if (!floor || !isExplored(i)) continue;
+        const [sx, sy, wet] = level0(i);
+        if (!vis(sx, sy) || wet) continue;
+        g.globalAlpha = 0.62; g.fillStyle = floor; diamond(sx, sy, 1); g.fill(); g.globalAlpha = 1;
+      }
+      g.lineCap = 'round';
+      for (const [a, b, floor] of links) {
+        if (!floor || !isExplored(a) || !isExplored(b)) continue;
+        const [ax, ay] = level0(a), [bx, by] = level0(b);
+        if (!vis(ax, ay)) continue;
+        g.strokeStyle = A.shade(floor, -0.28); g.lineWidth = 17; g.beginPath(); g.moveTo(ax, ay + 1.5); g.lineTo(bx, by + 1.5); g.stroke();
+        g.strokeStyle = floor; g.lineWidth = 14; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+      }
+    }
+  }
+  // One thin gold line around the whole place
+  function drawRims(vis, isExplored) {
+    const S = R.S, n = S.size;
+    g.lineCap = 'round';
+    for (const { set } of joined) for (const i of set) {
+      if (!isExplored(i)) continue;
+      const x = i % n, y = Math.floor(i / n), [sx, sy] = level0(i);
+      if (!vis(sx, sy)) continue;
+      const w = HW * 0.93, v = HH * 0.93;
+      for (const [dx, dy, a, b, c, d] of [[0, -1, sx - w, sy, sx, sy - v], [1, 0, sx, sy - v, sx + w, sy], [0, 1, sx + w, sy, sx, sy + v], [-1, 0, sx, sy + v, sx - w, sy]]) {
+        if (T.inb(S, x + dx, y + dy) && set.has((y + dy) * n + x + dx)) continue;
+        g.strokeStyle = 'rgba(70,45,5,.35)'; g.lineWidth = 4.5; g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke();
+        g.strokeStyle = '#ffd35c'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke();
+      }
+    }
+  }
+  // A Grand Mosaic that stands sends light from its four stones to the city
+  function drawGrandLight(vis, isExplored, now) {
+    const S = R.S;
+    if (!S.grand) return;
+    for (const p of S.players) {
+      const q = p.grand !== undefined && T.grandState(S, p.id);
+      if (!q || !q.done) continue;
+      const [cx, cy] = toScreen(q.city.x, q.city.y);
+      if (!vis(cx, cy) || !isExplored(T.idx(S, q.city.x, q.city.y))) continue;
+      const k = R.reduce ? 0.7 : 0.55 + Math.sin(now / 420) * 0.2;
+      g.lineCap = 'round';
+      for (const [x, y] of q.stones) {
+        const [sx, sy] = toScreen(x, y);
+        for (const [w, a] of [[7, 0.22], [2.2, 0.9]]) { g.globalAlpha = a * k; g.strokeStyle = '#ffe9a0'; g.lineWidth = w; g.beginPath(); g.moveTo(sx, sy - 60); g.quadraticCurveTo((sx + cx) / 2, (sy + cy) / 2 - 104, cx, cy - 84); g.stroke(); }
+      }
+      g.globalAlpha = 0.85 * k; g.fillStyle = '#fff6d4'; g.beginPath(); g.moveTo(cx - 7, cy - 88); g.lineTo(cx, cy - 104); g.lineTo(cx + 7, cy - 88); g.lineTo(cx, cy - 72); g.closePath(); g.fill();
+      g.globalAlpha = 1;
     }
   }
   // Where a pattern could go: finished cells solid, missing ones pulsing with a ghost of what belongs there
@@ -746,6 +833,13 @@
           g.globalAlpha = 1 - k; g.strokeStyle = f.color || '#fff'; g.lineWidth = 4 * (1 - k) + 1;
           diamond(sx, sy, 0.4 + easeOut(k) * 1.1); g.stroke(); g.globalAlpha = 1;
           break;
+        case 'sweep': { // the border washing outward over one tile
+          const rise = easeOut(Math.min(1, k * 2.4));
+          g.globalAlpha = (k < 0.4 ? rise : 1 - (k - 0.4) / 0.6) * 0.42; g.fillStyle = f.color; diamond(sx, sy, 0.6 + rise * 0.4); g.fill();
+          g.strokeStyle = '#fff'; g.lineWidth = 1.6; diamond(sx, sy, 0.6 + rise * 0.4); g.stroke();
+          g.globalAlpha = 1;
+          break;
+        }
         case 'inlay': { // gold running round a tile as its mosaic is finished
           g.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
           g.fillStyle = f.color; const a0 = g.globalAlpha; g.globalAlpha = a0 * 0.45; diamond(sx, sy, 0.95 * easeOut(Math.min(1, k * 3))); g.fill();

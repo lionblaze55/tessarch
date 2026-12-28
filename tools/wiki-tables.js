@@ -65,7 +65,7 @@ const word = w => ({ road: 'road', city: 'city', anytemple: 'temple' }[w] || (c.
 const draw = grid => grid.map(row => row.split(/\s+/).map(word).join(', ')).join(' / ');
 const how = path.join(root, 'docs/How-to-play.md');
 let text = fs.readFileSync(how, 'utf8');
-const table = Object.values(c.mosaics).map(m => `| **${m.name}** | ${draw(m.grids[0])} | ${m.desc} |`).join('\n');
+const table = Object.entries(c.mosaics).filter(([, m]) => !m.tribe && !m.grand).map(([id, m]) => `| **${m.name}** | ${draw(m.grids[0])} | ${T.mosaicText(id)} |`).join('\n');
 text = text.replace(/(\| Mosaic \|[^\n]*\n\|---\|---\|---\|\n)(?:<!-- mosaics -->|(?:\|[^\n]*\n?)+)\n*/, (_, head) => head + table + '\n\n');
 text = text.replace(/<!-- seasons -->|- \*\*Spring:\*\*(?:[^\n]*\n)(?:- \*\*[^\n]*(?:\n|$))*\n*/, () => c.seasons.map(q => `- **${q.name}:** ${q.desc}`).join('\n') + '\n\n');
 fs.writeFileSync(how, text);

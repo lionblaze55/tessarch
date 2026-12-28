@@ -39,7 +39,8 @@
 
   function onTap(x, y) {
     const S = G.S; if (!S) return;
-    R.plan = null;
+    // The gold tiles stay up while you work on them, and go when you tap anywhere else
+    if (R.plan && !R.plan.cells.some(q => q[0] === x && q[1] === y)) R.plan = null;
     const t = T.tile(S, x, y);
     if (!S.players[R.viewer].explored[T.idx(S, x, y)]) { clearSel(); refresh(); return; }
     const mine = G.myTurn();
@@ -93,6 +94,7 @@
     if (!hud || !G.S) return;
     if (pendingFollow) { const f = pendingFollow; pendingFollow = null; f(); return; }
     const S = G.S;
+    freshPlan(S);
     const vp = S.players[R.viewer];
     const mine = G.myTurn();
     const techReady = T.db.techIds.some(id => T.canResearch(S, R.viewer, id) && T.techCost(S, R.viewer, id) <= vp.stars);
@@ -108,14 +110,14 @@
     const ready = mine ? T.unitsOf(S, S.cur).filter(u => !u.moved || (!u.attacked && T.targets(S, u).length)).length : 0;
     const tip = tipFor(S, mine, ready);
     const bottom = h('div.bottom', {},
-      tip ? h('div.tip', { role: 'status' }, h('span', {}, tip), h('button.link', { type: 'button', click: () => { F.setPref('tips', false); refresh(); } }, 'Hide tips')) : null,
+      tip ? h('div.tip', { role: 'status' }, h('span', {}, tip), R.plan && tip === R.plan.text ? h('button.link', { type: 'button', click: () => { R.plan = null; R.touch(); refresh(); } }, 'Close') : h('button.link', { type: 'button', click: () => { F.setPref('tips', false); refresh(); } }, 'Hide tips')) : null,
       buildPanel(),
       h('div.bar.bottombar', {},
         h('span', { style: 'position:relative;display:flex' }, iconBtn('tech', showTech, 'Technology'), techReady && mine ? h('span.badge', {}, '!') : null),
         h('span', { style: 'position:relative;display:flex' }, iconBtn('next', nextUnit, 'Next ready unit'), ready ? h('span.badge.count', {}, ready) : null),
         mine ? btn('End turn', endTurn, 'gold endturn' + (ready ? '' : ' pulse')) : (S.over ? h('div.wait', {}, 'Game over') : h('div.wait', {}, h('span.dot'), `${cur.name} is playing`)),
         iconBtn('fit', () => R.fit(), 'Show whole map')));
-    hud.replaceChildren(topbar, bottom);
+    hud.replaceChildren(topbar, ...[grandStrip(S) || goalStrip(S)].filter(Boolean), bottom);
     const panel = hud.querySelector('#panel');
     const key = selection ? selection.mode + (selection.id || '') + ':' + selection.x + ',' + selection.y : '';
     if (panel && key && key !== lastPanelKey) panel.classList.add('enter');
@@ -128,7 +130,9 @@
 
   // ---------- Tips: one short hint for the next useful step, during the first turns ----------
   function tipFor(S, mine, ready) {
-    if (!F.prefs.tips || !mine || S.turn > 3 || S.over || S.tutorial) return null;
+    if (S.over || S.tutorial) return null;
+    if (R.plan && R.plan.text && !selection) return R.plan.text;
+    if (!F.prefs.tips || !mine || S.turn > 3) return null;
     const p = S.cur, pl = S.players[p];
     if (selection && selection.mode === 'unit' && R.reach && Object.keys(R.reach).length) return 'Tap a white marker to move there. Red outlines are enemies you can attack.';
     // A harvest the player can pay for right now
@@ -196,7 +200,7 @@
     setTimeout(() => b.remove(), cls === 'season' ? 3400 : cls ? 2200 : 1900);
   }
   G.ui.techBanner = (id, from) => { const d = T.db.techs[id]; if (d && G.S) banner(R.viewer, d.name, from !== undefined && from !== null ? 'Copied from ' + G.S.players[from].name : 'New technology', 'tech'); };
-  G.ui.mosaic = e => { const m = T.db.mosaics[e.id], c = G.S && G.S.cities[e.city]; if (m && c && !G.S.tutorial) banner(R.viewer, m.name, `${c.name}: ${m.desc}`, 'tech'); };
+  G.ui.mosaic = e => { const m = T.db.mosaics[e.id], c = G.S && G.S.cities[e.city]; if (m && c && !G.S.tutorial) if (!m.grand) banner(R.viewer, m.name, `${c.name}: ${m.desc}`, 'tech'); };
 
   function turnStart(p) {
     const S = G.S; if (!S || !hud) return;
@@ -206,7 +210,7 @@
     refresh();
     // The first turn of a season says so, with what it changes
     const q = T.season(S), begins = q && S.turn > 0 && T.season(S, S.turn - 1).id !== q.id;
-    if (begins) banner(p, q.name, q.desc, 'season'); else banner(p);
+    if (begins) { const pay = seasonPay(q.id, [...new Set(T.citiesOf(S, p).flatMap(c => Object.keys(c.mosaics || {})))]); banner(p, q.name, q.desc + (pay ? ` ${pay}.` : ''), 'season'); } else banner(p);
     F.sfx('yourturn'); F.buzz([15, 40, 15]);
     const pl = S.players[p], inc = T.income(S, p);
     if (!inc || S.turn === 0) return;
@@ -369,7 +373,7 @@
       h('h3', {}, parts.join(', ')),
       h('p.small', {}, owner ? `${owner.name}, ${S.players[owner.o].name} territory` : (t.village ? 'Move a unit here and claim it next turn.' : t.ruin ? 'Move a unit here to search it.' : terr.needTech && !T.hasTech(S, R.viewer, terr.needTech) ? `Your units need ${T.db.techs[terr.needTech].name} to go here.` : 'Unclaimed land')))));
     const inlaid = owner && Object.keys(owner.mosaics || {}).filter(id => owner.mosaics[id].includes(T.idx(S, x, y)));
-    if (inlaid && inlaid.length) panel.append(h('p.small.inlaid', {}, inlaid.map(id => `Part of ${owner.name}'s ${T.db.mosaics[id].name}: ${T.db.mosaics[id].desc}`).join('. ')));
+    if (inlaid && inlaid.length) panel.append(h('p.small.inlaid', {}, inlaid.map(id => `Part of ${owner.name}'s ${T.db.mosaics[id].name}: ${T.mosaicText(id, S)}`).join('. ')));
     if (!mine) return;
     const acts = T.tileActions(S, S.cur, x, y).filter(q => !q.def.unit);
     if (acts.length) {
@@ -382,7 +386,7 @@
         if (def.stars) sub.push(' · +' + def.stars + ' ', tess());
         // The piece that finishes a mosaic is worth pointing out
         const last = !block && plans.find(q => q.steps.length === 1 && q.steps[0].x === x && q.steps[0].y === y && q.steps[0].id === id);
-        return chip(def.name, sub, () => act({ k: 'act', x, y, id }, () => { selection = { mode: 'tile', x, y }; refresh(); }), { off: !!block, gold: !!last, why: last ? 'Completes ' + T.db.mosaics[last.id].name : block });
+        return chip(def.name, sub, () => act({ k: 'act', x, y, id }, () => { selection = { mode: 'tile', x, y }; refresh(); }), { off: !!block, gold: !!last, why: last ? 'Completes ' + T.db.mosaics[last.id].name : !block && partOf(S, owner, plans, x, y, id) ? partOf(S, owner, plans, x, y, id) : def.need.grand && !block ? (t.b ? `Replaces the ${T.db.buildings[t.b].name.toLowerCase()}` : 'Towards the Grand Mosaic') : block });
       })));
     }
   }
@@ -407,7 +411,7 @@
     if (!own) { if (extra.length) panel.append(h('div.chips', {}, extra)); return; }
     if (nomad && !T.isCapitalOf(S, c)) {
       const block = T.packBlock(S, c);
-      extra.push(chip('Pack up', price(nomad.cost), () => confirmBox(`Pack up ${c.name}?`, 'The city becomes a caravan with all its people. Its buildings stay behind and belong to nobody. Move the caravan to open land and settle again.', 'Pack up', () => { act({ k: 'pack', c: c.id }); const w = T.unitAt(S, c.x, c.y); if (w) followUnit(w.id); else { clearSel(); refresh(); } }), { off: !!block, why: block }));
+      extra.push(chip('Pack up', price(T.packCost(S, c.o)), () => confirmBox(`Pack up ${c.name}?`, 'The city becomes a caravan with all its people. Its buildings stay behind and belong to nobody. Move the caravan to open land and settle again.', 'Pack up', () => { act({ k: 'pack', c: c.id }); const w = T.unitAt(S, c.x, c.y); if (w) followUnit(w.id); else { clearSel(); refresh(); } }), { off: !!block, why: block }));
     }
     const list = Object.keys(T.db.units).filter(id => !T.db.units[id].noTrain && !(T.db.units[id].naval));
     list.sort((a, b) => T.unitDef(S, c.o, a).cost - T.unitDef(S, c.o, b).cost);
@@ -419,12 +423,39 @@
     }), extra));
   }
 
+  // ---------- The Grand Mosaic ----------
+  // A line under the top bar for as long as anyone is building one or has one standing
+  function grandStrip(S) {
+    if (!S.grand || S.over) return null;
+    const rows = S.players.map(p => [p, T.grandState(S, p.id)]).filter(([, q]) => q && q.stones.length).map(([p, q]) => {
+      const mine = p.id === R.viewer, who = mine ? 'Your' : p.name + "'s";
+      const text = q.done && S.mode !== 'renown' ? `${who} Grand Mosaic wins in ${q.left} turn${q.left === 1 ? '' : 's'}` : q.done ? `${who} Grand Mosaic stands` : `${who} Grand Mosaic: ${q.stones.length} of 4 keystones`;
+      return h('button.grandrow' + (mine ? '.mine' : '') + (q.done ? '.done' : ''), { type: 'button', click: () => { clearSel(); refresh(); R.panTo(q.city.x, q.city.y); } },
+        h('i', { style: `background:${T.db.tribes[p.tribe].color}` }), h('span', {}, text), h('b', {}, 'Show'));
+    });
+    return rows.length ? h('div.grandstrip', { role: 'status' }, rows) : null;
+  }
+  G.ui.grand = e => {
+    const S = G.S; if (!S || S.tutorial) return;
+    const p = S.players[e.p], mine = e.p === R.viewer, hold = T.db.rules.grand.hold;
+    if (e.type === 'keystone') { if (e.n === 1) banner(R.viewer, mine ? 'Grand Mosaic begun' : p.name, mine ? 'Three more keystones. Every tribe now knows where your capital is.' : 'They have started a Grand Mosaic. Pillage a keystone to stop them.', 'tech'); return; }
+    if (e.type === 'grandlost') { G.ui.toast(mine ? 'Your Grand Mosaic is broken. Replace the missing keystone and the count starts again.' : `${p.name}'s Grand Mosaic is broken.`); return; }
+    if (S.mode === 'renown') { if (e.left === hold) banner(R.viewer, 'Grand Mosaic', mine ? 'Worth 1,000 points while it stands.' : `${p.name} finished one.`, 'tech'); return; }
+    if (e.left === hold) banner(R.viewer, 'Grand Mosaic', mine ? `Finished! Hold it for ${NUM[hold] || hold} turns and you win.` : `${p.name} wins in ${NUM[hold] || hold} turns unless somebody breaks it.`, 'tech');
+  };
+
   // ---------- Seasons ----------
   function seasonStat(S) {
     const q = T.season(S);
     if (!q) return null;
     return h('button.stat.season', { type: 'button', click: showSeasons, 'aria-label': `${q.name}, ${q.left} turn${q.left > 1 ? 's' : ''} left. Open the calendar` },
       h('b.num', {}, seasonIcon(q.id), ' ' + q.left), h('span', {}, q.name));
+  }
+  // What a season does to mosaics, for the ones given: "Markets pay double."
+  function seasonPay(id, ids) {
+    const by = {};
+    for (const m of ids) { const k = T.mosaicSeason(null, m, id); if (k !== 1) (by[k] = by[k] || []).push(T.db.mosaics[m].name); }
+    return Object.entries(by).map(([k, names]) => `${names.join(' and ')}: ${k === '0' ? 'pays nothing' : k === '2' ? 'pays double' : k === '3' ? 'pays triple' : 'pays ' + k + ' times as much'}`).join('. ');
   }
   function showSeasons() {
     const S = G.S, now = T.season(S), list = T.db.seasons, k = list.findIndex(q => q.id === now.id);
@@ -433,12 +464,58 @@
       const q = list[(k + i) % list.length];
       const when = i ? `From turn ${from}` : now.left > 1 ? `Now, for ${now.left} more turns` : 'Now, until the end of this turn';
       if (i) from += q.turns;
-      return h('div.item' + (i ? '' : '.now'), {}, seasonIcon(q.id), h('div.grow', {}, h('b', {}, q.name), h('div.small', {}, when), h('div', {}, q.desc)));
+      return h('div.item' + (i ? '' : '.now'), {}, seasonIcon(q.id), h('div.grow', {}, h('b', {}, q.name), h('div.small', {}, when), h('div', {}, q.desc), (pay => (pay ? h('div.inlaid', {}, pay + '.') : null))(seasonPay(q.id, T.db.mosaicIds))));
     });
     const s = sheet([h('div.top', {}, h('h3', { style: 'flex:1' }, 'Calendar'), iconBtn('close', () => s.remove(), 'Close')), h('div.stack', {}, rows)]);
   }
 
   // ---------- Mosaics ----------
+  // What is left of a plan in words: "farm" or "farm ×2 and road"
+  function leftToDo(S, p, plan) {
+    const n = {};
+    for (const q of plan.steps) { const k = T.actionDef(S, p, q.id).name.toLowerCase(); n[k] = (n[k] || 0) + 1; }
+    const w = Object.entries(n).map(([k, v]) => (v > 1 ? `${k} ×${v}` : k));
+    return w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : w[0];
+  }
+  const pieces = plan => plan.cells.filter(q => q[2] !== 'city');
+  const techNames = plan => plan.techs.map(q => T.db.techs[q].name).join(' and ');
+  // "1 of 2 for Terraces", for a building that belongs to the plan on screen or to the tribe's own pattern
+  function partOf(S, c, plans, x, y, id) {
+    const q = plans.find(w => w.steps.some(s => s.x === x && s.y === y && s.id === id) && (R.plan && R.plan.id ? R.plan.id === w.id : T.db.mosaics[w.id].tribe && w === plans.find(v => v.id === w.id)));
+    if (!q) return null;
+    const all = pieces(q).length;
+    return `${all - q.steps.length + 1} of ${all} for ${T.db.mosaics[q.id].name}`;
+  }
+  // Marks a plan's tiles on the map, with a line at the bottom saying what they are for
+  function showPlan(S, c, plan) {
+    const m = T.db.mosaics[plan.id];
+    clearSel();
+    // Something still to build: leave the city itself unmarked, and follow the work
+    R.plan = plan.steps && !m.grand ? { id: plan.id, city: c.id, cells: pieces(plan), techs: plan.techs, text: ' ' } : { cells: plan.cells };
+    const [x, y] = plan.cells[0];
+    refresh(); R.panTo(x, y, 0.5, 0.42);
+  }
+  const lower = s => s.charAt(0).toLowerCase() + s.slice(1);
+  // Pieces turn green as they are built, and the marks go once the pattern is whole
+  function freshPlan(S) {
+    const q = R.plan, c = q && q.city && S.cities[q.city];
+    if (!q || !q.text) return;
+    if (!c || c.o !== R.viewer || c.mosaics[q.id]) { R.plan = null; return; }
+    q.cells = q.cells.map(([x, y, w]) => [x, y, w, T.patternHas(S, c, x, y, w)]);
+    q.techs = q.techs.filter(id => !T.hasTech(S, c.o, id));
+    q.text = `${q.techs.length ? `Research ${techNames(q)}, then tap` : 'Tap'} the gold tiles and build what they show. When they all stand, ${c.name} gets ${T.db.mosaics[q.id].name}: ${lower(T.mosaicText(q.id, S))}.`;
+  }
+  // A line under the top bar until the player has a first mosaic: which one, and what to do next
+  function goalStrip(S) {
+    if (!F.prefs.tips || S.over || S.tutorial || !T.db.mosaicIds.length || !G.myTurn()) return null;
+    const cities = T.citiesOf(S, R.viewer), cap = cities.find(c => T.isCapitalOf(S, c));
+    if (!cap || T.mosaicKinds(S, R.viewer).length) return null;
+    const plans = T.mosaicPlans(S, cap, 1).filter(q => !T.db.mosaics[q.id].grand), plan = plans.find(q => T.db.mosaics[q.id].tribe) || plans[0];
+    if (!plan) return null;
+    const next = plan.techs.length ? 'research ' + techNames(plan) : leftToDo(S, R.viewer, plan);
+    return h('div.grandstrip', { role: 'status' }, h('button.grandrow.goal', { type: 'button', click: () => showPlan(S, cap, plan) },
+      h('img', { src: patternImg(plan.id, S.players[R.viewer].tribe), alt: '', width: 34, height: 34 }), h('span', {}, `First mosaic: ${T.db.mosaics[plan.id].name}`, h('small', {}, 'Next: ' + next)), h('b', {}, 'Show')));
+  }
   const pics = new Map();
   function patternImg(id, tribe) {
     const k = id + tribe;
@@ -449,28 +526,35 @@
   // Every pattern for one city: what is built, what is close, and what each needs
   function showMosaics(c, own) {
     const S = G.S, tribe = S.players[c.o].tribe, plans = own ? T.mosaicPlans(S, c, 1) : [];
-    const rank = id => (c.mosaics[id] ? 0 : plans.some(q => q.id === id) ? 1 + plans.findIndex(q => q.id === id) / 100 : 2);
-    const ids = T.db.mosaicIds.filter(id => own || c.mosaics[id]).sort((a, b) => rank(a) - rank(b));
-    const look = q => {
-      s.remove();
-      R.plan = { cells: q.cells };
-      const [x, y] = q.cells[0];
-      clearSel(); refresh(); R.panTo(x, y, 0.5, 0.42);
-    };
+    const rank = id => (c.mosaics[id] ? 0 : T.db.mosaics[id].tribe ? 0.5 : plans.some(q => q.id === id) ? 1 + plans.findIndex(q => q.id === id) / 100 : 2);
+    const grand = T.grandId(), ids = T.db.mosaicIds.filter(id => id !== grand && T.mosaicFor(S, c, id) && (own || c.mosaics[id])).sort((a, b) => rank(a) - rank(b));
+    const look = q => { s.remove(); showPlan(S, c, q); };
     const s = sheet([
       h('div.top', {}, h('h3', { style: 'flex:1' }, `Mosaics in ${c.name}`), iconBtn('close', () => s.remove(), 'Close')),
-      own ? h('p.small', {}, 'Build these patterns inside the border and the city keeps the bonus for as long as the pattern stands. Patterns can be turned any way round, and a tile counts for one pattern at a time.') : null,
+      own ? h('p.small', {}, 'Put these buildings in the right places and the city earns a bonus on top of what they already give. Tap Show to see where. A pattern can face any way, and a tile counts for one pattern at a time.') : null,
+      own && T.grandState(S, c.o) && T.isCapitalOf(S, c) ? grandCard(S, c, look) : null,
       h('div.stack', {}, ids.map(id => {
         const m = T.db.mosaics[id], plan = plans.find(q => q.id === id), have = c.mosaics[id];
         const need = plan && plan.techs.map(q => T.db.techs[q].name);
-        const state = have ? 'Built' : plan ? `${plan.steps.length} to build, ` : own ? 'No room for this here yet' : '';
+        const state = have ? 'Built' : plan ? `${need.length ? `Research ${techNames(plan)}, then ` : 'Still to do: '}${leftToDo(S, c.o, plan)}, ` : own ? 'No room for this here yet' : '';
         return h('div.item.mosaic' + (have ? '.have' : plan && !need.length && plan.steps.length === 1 ? '.close' : ''), {},
           h('img', { src: patternImg(id, tribe), alt: 'Pattern: ' + wordsOf(id), width: 76, height: 76 }),
-          h('div.grow', {}, h('b', {}, m.name), h('div', {}, m.desc),
-            h('div.small', {}, state, plan ? price(plan.cost) : null, need && need.length ? `, needs ${need.join(' and ')}` : null, have || plan ? null : ` (${wordsOf(id)})`)),
-          have || plan ? btn('Show', () => look(have ? { cells: have.map(i => [i % S.size, Math.floor(i / S.size), '', true]) } : plan), 'small' + (plan && !need.length ? ' gold' : '')) : null);
+          h('div.grow', {}, h('b', {}, m.name), m.tribe ? h('span.tag', {}, S.players[c.o].name + ' only') : null, h('div', {}, T.mosaicText(id, S)),
+            h('div.small', {}, state, plan ? price(plan.cost) : null, have || plan ? null : ` (${wordsOf(id)})`)),
+          have || plan ? btn('Show', () => look(have ? { id, cells: have.map(i => [i % S.size, Math.floor(i / S.size), '', true]) } : plan), 'small' + (plan && !need.length ? ' gold' : '')) : null);
       })),
     ]);
+  }
+  // The Grand Mosaic has a card of its own at the top of the capital's list
+  function grandCard(S, c, look) {
+    const q = T.grandState(S, c.o), R0 = T.db.rules.grand, cost = T.db.actions.keystone.cost, ready = q.kinds >= R0.kinds || q.stones.length > 0;
+    const shape = T.db.mosaicShapes[q.id].map(s => { const o = s.find(w => w[2] === 'city'); return s.filter(w => w[2] !== 'city').map(([x, y, w]) => [c.x + x - o[0], c.y + y - o[1], w]).filter(([x, y]) => T.inb(S, x, y)).map(([x, y, w]) => [x, y, w, T.tile(S, x, y).b === w]); })
+      .filter(s => s.length === 4).sort((a, b) => b.filter(w => w[3]).length - a.filter(w => w[3]).length)[0];
+    const state = q.done ? (S.mode === 'renown' ? 'Standing' : `Standing. You win in ${q.left} turn${q.left === 1 ? '' : 's'}`) : ready ? [`${q.stones.length} of 4 keystones. The next costs `, price(cost), ', one a turn'] : `First have ${NUM[R0.kinds] || R0.kinds} different mosaics standing. You have ${q.kinds}`;
+    return h('div.item.mosaic.grandcard' + (q.done ? '.have' : ''), {},
+      h('img', { src: patternImg(q.id, S.players[c.o].tribe), alt: 'Pattern: four keystones around the capital', width: 76, height: 76 }),
+      h('div.grow', {}, h('b', {}, T.db.mosaics[q.id].name), h('div', {}, S.mode === 'renown' ? 'Four keystones around your capital. Worth 1,000 points while it stands' : T.db.mosaics[q.id].desc), h('div.small', {}, state)),
+      shape && ready && !q.done ? btn('Show', () => look({ id: q.id, cells: shape }), 'small gold') : null);
   }
   const wordOf = w => ({ road: 'road', city: 'the city', anytemple: 'any temple' }[w] || (T.db.buildings[w] || T.db.terrains[w] || { name: w }).name.toLowerCase());
   const wordsOf = id => T.db.mosaicShapes[id][0].map(q => wordOf(q[2])).join(', ');
@@ -643,6 +727,7 @@
     s.classList.add('fallen');
   }
 
+  const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   function gameOver(ov) {
     const S = G.S;
     if (document.querySelector('.sheet.over')) return;
@@ -658,9 +743,10 @@
       for (const c of T.citiesOf(S, win.id).slice(0, 4)) for (let i = 0; i < 2; i++) R.addFx({ kind: 'confetti', x: c.x, y: c.y, colors: [T.db.tribes[win.tribe].color, '#ffd76a', '#ffffff', '#7fe08a'], delay: i * 400, d: 1600 });
     }
     const s = sheet([
-      win ? h('div', { style: 'text-align:center' }, tribeImg(win.tribe, 200)) : null,
+      win ? h('div.hero', {}, tribeImg(win.tribe, 200)) : null,
       h('h2', { style: 'text-align:center' }, iWon ? 'Victory' : win ? `${win.name} won` : 'Game over'),
-      h('p', { style: 'text-align:center' }, ov.reason === 'score' ? `Highest score after ${S.maxTurns} turns.` : 'The last tribe standing.'),
+      h('p', { style: 'text-align:center' }, ov.reason === 'score' ? `Highest score after ${S.maxTurns} turns.` : ov.reason === 'grand' ? 'The Grand Mosaic stood for five turns.'.replace('five', NUM[T.db.rules.grand.hold] || T.db.rules.grand.hold) : 'The last tribe standing.'),
+      T.Replay.view(S),
       h('table.score', {}, h('tbody', {}, rows.map(p => h('tr' + (p.id === R.viewer ? '.me' : ''), {}, h('td', {}, p.name), h('td.r.num', {}, Object.keys(p.techs).length + (Object.keys(p.techs).length === 1 ? ' tech' : ' techs')), h('td.r.num', {}, p.score.toLocaleString('en-US')))))),
       btn('Look at the map', () => s.remove(), 'ghost wide'),
       btn('Back to title', async () => { s.remove(); await G.leave(); hideHud(); UI.showMenu(); }, 'gold wide'),

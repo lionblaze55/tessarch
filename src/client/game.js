@@ -5,7 +5,7 @@
     S: null, mods: [], net: null, memo: {}, seq: 0, gameId: null, lastCurHuman: 0,
   };
 
-  G.ui = { refresh() {}, toast() {}, handoff() {}, over() {}, fallen() {}, reward() {}, ruin() {}, netStatus() {}, mosaic() {} };
+  G.ui = { refresh() {}, toast() {}, handoff() {}, over() {}, fallen() {}, reward() {}, ruin() {}, netStatus() {}, mosaic() {}, grand() {} };
 
   // ---------- Who plays here ----------
   G.isLocal = function (p) {
@@ -23,13 +23,14 @@
 
   G.start = function (S, mods, opts) {
     opts = opts || {};
-    G.S = S;
+    G.S = T.tidy(S);
     G.mods = mods || [];
     G.memo = {}; G.seq = opts.seq || 0; held = false;
     G.gameId = opts.gameId || S.gameId || ('g' + Date.now().toString(36));
     S.gameId = G.gameId;
     R.S = S; R.demo = false;
     R.sel = R.reach = R.targets = R.hint = R.plan = null;
+    R.grow = {}; R.claim = {}; R.hold = {};
     R.fx = []; R.unitAnim = {};
     const firstLocal = S.players.find(p => G.isLocal(p.id) && p.alive);
     R.viewer = G.isLocal(S.cur) ? S.cur : (firstLocal ? firstLocal.id : 0);

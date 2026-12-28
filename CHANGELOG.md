@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.1.0
+
+This update ties the parts of 2.0 together. Online games need everyone on 2.1.
+
+- The Grand Mosaic is a second way to win. With three different mosaics standing, lay four keystones around your capital and
+  hold them for five turns. Everyone sees you start, and pillaging one keystone sets you back.
+- Every tribe has a mosaic of its own that makes its power stronger, and every capital starts with room for it. Solmere's
+  Terraces bring fruit back sooner, Karrow's Deep gate lets units step out of a tunnel and keep going, and so on.
+- Mosaics are easier to follow. A line at the top of the screen leads you to your first one, the map marks where each piece
+  goes until it is finished, and every pattern lists what is left to build.
+- The shared mosaics are down from eleven to seven. The ones nobody built are gone or merged into others.
+- Mosaics follow the seasons. Markets pay double in spring, harbours in summer, granaries triple in autumn and timber yards
+  double in winter, when harbours pay nothing.
+- The computer players train mixed armies now. Before, they only ever trained warriors. They also build and break Grand
+  Mosaics.
+- A finished mosaic turns into a landmark: a market with stalls, a lighthouse, a carved gate in the rock.
+- Cities visibly grow as they level up, and a wider border washes out over the new land.
+- The end screen plays the whole game back on a small map.
+- Brannoch, Frostmark, Ophira, Solmere, Vorn and Zephari have small changes to keep the tribes even.
+- Fixed: the gold animation for a finished mosaic never showed.
+- Fixed: disbanding a caravan that carried your last city left the game stuck on your turn.
+- Fixed: on a poor connection, a guest in a shared-link room could wait forever for the game to start.
+- For modders: mosaics can belong to a tribe and change with the seasons, with new effects and texture keys.
+- Saves from 2.0 still open. They carry on without the Grand Mosaic and the replay.
+
 ## 2.0.1
 
 - The map looks the way it did before 2.0 again: smooth low-poly land and water, with clouds over what you haven't

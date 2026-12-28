@@ -22,6 +22,7 @@ Every source file is a plain script wrapped in a function. They share one global
 ### client
 
 - `art.js`: draws every sprite with canvas calls and caches the result. Texture packs replace sprites here.
+- `landmarks.js`: what each finished mosaic looks like on the map.
 - `render.js`: the map canvas, camera, touch input and animations.
 - `feel.js`: synthesised sound, vibration and the animation timeline. Preferences live here.
 - `mods.js`: storage, and installing and validating mods, packs and zip files.
@@ -31,6 +32,7 @@ Every source file is a plain script wrapped in a function. They share one global
 ### ui
 
 - `tutorial.js`: `T.Tutorial`. The tutorial is a normal game with `S.tutorial` set. Its steps are a list; each looks at the game to decide whether it is done, so the order a player does things in doesn't matter. While it runs, `G.scripted` makes the rival pass its turns, and the scout for the fighting lesson is placed directly in the state, which is the one exception to the rule that only `T.apply` changes a game.
+- `replay.js`: `T.Replay`, the small map on the end screen. It draws from `S.hist`, which the engine adds to every turn: the tiles that changed hands and the events worth a caption.
 - `daily.js`: `T.Daily`, the daily map. A day's map, tribe and rivals all come from its date, so there is no server. The game is a normal one with `S.daily` set to the date. Results go in the link as plain text and are checked for shape, not for honesty. Changing the rules, the map generator or the computer players changes what a date produces, so the link carries the version and says when it differs.
 - `updates.js`: `T.Updates`, the app's update popup and check.
 - `kit.js`: `T.UIkit`, the helpers every screen uses: `h` for elements, `btn`, `sheet`, `toast`, file save and pick.

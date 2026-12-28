@@ -35,11 +35,13 @@
 
   // ---------- A base connection with chunking ----------
   class Conn {
-    constructor() { this.onmsg = null; this.onclose = null; this.parts = {}; this.seq = 0; this.open = false; this.chunk = CHUNK; }
+    constructor() { this.onmsg = null; this.onclose = null; this.parts = {}; this.open = false; this.chunk = CHUNK; }
     send(obj) {
       const s = JSON.stringify(obj), size = this.chunk;
       if (s.length <= size) { this._raw('0' + s); return; }
-      const id = (++this.seq).toString(36), n = Math.ceil(s.length / size);
+      // Named after its content, so sending it again fills in whatever pieces were lost the first time
+      let k = 0; for (let i = 0; i < s.length; i++) k = (Math.imul(k, 31) + s.charCodeAt(i)) | 0;
+      const id = (k >>> 0).toString(36) + s.length.toString(36), n = Math.ceil(s.length / size);
       for (let i = 0; i < n; i++) this._raw(`1${id}|${i}|${n}|${s.slice(i * size, (i + 1) * size)}`);
     }
     _recv(data) {

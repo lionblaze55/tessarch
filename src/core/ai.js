@@ -182,8 +182,8 @@
   const ROLES = { front: 0.42, shoot: 0.27, fast: 0.18, siege: 0.13 };
   const roleOf = d => (d.skills.includes('mend') || d.atk < 1 || d.hp < 8 ? 'other' : d.rng > 2 ? 'siege' : d.rng > 1 ? 'shoot' : d.mv > 1 ? 'fast' : 'front');
   function pickUnit(S, p, c, units, list, threat) {
-    const pl = S.players[p], have = { front: 0, shoot: 0, fast: 0, siege: 0, other: 0 };
-    for (const u of units) have[roleOf(T.unitDef(S, p, u.cargo || u.t))]++;
+    const pl = S.players[p], have = { front: 0, shoot: 0, fast: 0, siege: 0, other: 0 }, same = {};
+    for (const u of units) { const t = u.cargo || u.t; have[roleOf(T.unitDef(S, p, t))]++; same[t] = (same[t] || 0) + 1; }
     const fighters = Math.max(1, units.length - have.other), room = T.unitCap(S, c) - T.supported(S, c);
     // Money counts for less the more there is, and places in the city count for more the fewer are left
     const rich = Math.min(1, pl.stars / 40);
@@ -198,6 +198,7 @@
         const power = (d.atk * 1.2 + d.def * 0.9) * (0.45 + d.hp / 18) + (d.rng - 1) * 1.6 + (d.mv - 1) * 1.1 + (d.skills.includes('rampage') ? 1.2 : 0);
         v = power / Math.pow(cost + 1.5, 0.75 - rich * 0.55 - (room <= 1 ? 0.12 : 0));
         v *= 1 + (ROLES[role] - have[role] / fighters) * 1.6;
+        v *= 1 - 0.45 * (same[id] || 0) / fighters;
         if (threat) v *= role === 'front' ? 1 + d.def * 0.15 : role === 'siege' ? 0.4 : 1;
         if (S.turn < 8 && role !== 'fast' && cost > 3) v *= 0.6; // villages first
       }
@@ -212,7 +213,7 @@
   function grandStep(S, p, units) {
     const g = T.grandState(S, p), pl = S.players[p];
     if (!g || g.done || !T.db.actions.keystone) return null;
-    const late = { easy: 40, normal: 28, hard: 22, crazy: 18 }[pl.difficulty] || 28;
+    const late = { easy: 55, normal: 40, hard: 32, crazy: 24 }[pl.difficulty] || 40;
     if (!g.stones.length && (g.kinds < T.db.rules.grand.kinds || S.turn < late || units.length < 5 || T.income(S, p) < 12)) return null;
     let best = null;
     for (const shape of T.db.mosaicShapes[g.id]) {

@@ -1,6 +1,6 @@
 {
   "name": "tessarch",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "private": true,
   "description": "A turn-based 4X strategy game for phones and browsers, with mods, a map editor and multiplayer.",
   "license": "MIT",

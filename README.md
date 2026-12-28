@@ -8,12 +8,13 @@ explore, grow, research and outlast the other tribes. A game takes about half an
 **[Website](https://lionblaze55.github.io/tessarch/)** ·
 **[Wiki](https://lionblaze55.github.io/tessarch/wiki/)**
 
-![Four screens from the game: the title, a city in summer, its mosaics and the same land in winter](site/assets/shots/card.webp)
+![Four screens from the game: the title, a city in summer, its mosaics and a finished Grand Mosaic](site/assets/shots/card.webp)
 
 ## Features
 
 - Mosaics. Arrange buildings around a city in the right pattern and it earns more, trains veterans or raises walls. An
   enemy who destroys one piece breaks the pattern.
+- Two ways to win: outlast every rival, or build a Grand Mosaic around your capital and hold it for five turns.
 - Seasons that change the map on a calendar everyone can see. Shallow water freezes in winter and armies walk across.
 - Nine tribes, and each breaks one rule of its own. Naiori build cities on the water, Zephari pack theirs up and move,
   Karrow tunnel between mountains.
