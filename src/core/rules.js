@@ -25,21 +25,24 @@ T.BASE = {
       unitCapBonus: 1,        // a city supports level + this many units
       villageDensity: 22,     // one village per this many tiles
       ruinDensity: 70,
+      borderLevel: 3,         // a city's border reaches two tiles out from this level
+      citySpacing: 3,         // the least distance between a new city and any other city or village
+      pillageStars: 2,        // for wrecking a rival's building
     },
 
     terrains: {
       field:    { name: 'Field', land: true },
       forest:   { name: 'Forest', land: true, stop: true, defTech: 'archery' },
       mountain: { name: 'Mountain', land: true, stop: true, needTech: 'climbing', defTech: 'climbing', vision: 1 },
-      shallow:  { name: 'Shallows', water: true, needTech: 'fishing', defTech: 'tidecraft' },
+      shallow:  { name: 'Shallows', water: true, freezes: true, needTech: 'fishing', defTech: 'tidecraft' },
       ocean:    { name: 'Ocean', water: true, needTech: 'sailing', defTech: 'tidecraft' },
     },
 
     resources: {
       fruit: { name: 'Wild fruit', terrain: 'field', gen: 0.22, wild: 0.05, color: '#d8484f' },
-      crop:  { name: 'Crops', terrain: 'field', gen: 0.20, wild: 0.04, color: '#e8c548' },
+      crop:  { name: 'Crops', terrain: 'field', gen: 0.24, wild: 0.06, color: '#e8c548' },
       game:  { name: 'Wild game', terrain: 'forest', gen: 0.42, wild: 0.08, color: '#a8744a' },
-      ore:   { name: 'Metal ore', terrain: 'mountain', gen: 0.45, wild: 0.10, color: '#c9d2d8' },
+      ore:   { name: 'Metal ore', terrain: 'mountain', gen: 0.60, wild: 0.20, color: '#c9d2d8' },
       fish:  { name: 'Fish', terrain: 'shallow', gen: 0.40, wild: 0.10, color: '#f0a43c' },
       whale: { name: 'Whale', terrain: 'ocean', gen: 0.0, wild: 0.05, color: '#54748c' },
     },
@@ -97,6 +100,7 @@ T.BASE = {
       knight:   { name: 'Knight', tech: 'heraldry', hp: 10, atk: 3.5, def: 1, mv: 3, rng: 1, cost: 8, skills: ['charge', 'rampage', 'garrison'], art: { weapon: 'lance', mount: 'warhorse' } },
       mender:   { name: 'Mender', tech: 'scholarship', hp: 10, atk: 0, def: 1, mv: 1, rng: 1, cost: 5, skills: ['mend', 'sway', 'unwieldy'], art: { weapon: 'staff' } },
       shade:    { name: 'Shade', tech: 'subterfuge', hp: 5, atk: 1, def: 0.5, mv: 2, rng: 1, cost: 6, skills: ['stealth', 'pathfinder', 'slip', 'farsight', 'charge', 'withdraw'], art: { weapon: 'dagger', hooded: true } },
+      caravan:  { name: 'Caravan', hp: 15, atk: 0, def: 1, mv: 2, rng: 1, cost: 5, noTrain: true, skills: [], art: { model: 'caravan' } },
       giant:    { name: 'Giant', hp: 40, atk: 5, def: 4, mv: 1, rng: 1, cost: 20, noTrain: true, skills: [], art: { weapon: 'club', scale: 1.55 } },
       raft:     { name: 'Raft', naval: true, hp: 0, atk: 0, def: 1, mv: 2, rng: 1, cost: 0, noTrain: true, skills: ['transport', 'seaborne'], art: { model: 'raft' },
                   upgrades: [{ to: 'longship', cost: 5, tech: 'sailing' }, { to: 'warship', cost: 15, tech: 'navigation' }] },
@@ -155,19 +159,50 @@ T.BASE = {
       heraldry:    { name: 'Heraldry', tier: 3, requires: 'devotion', desc: 'Train knights.' },
     },
 
-    rewards: [
-      { level: 2, options: [
-        { id: 'guildhall', name: 'Guildhall', desc: '+1 star per turn', effect: { income: 1 } },
-        { id: 'survey', name: 'Survey', desc: 'Maps the land around the city', effect: { survey: 1 } } ] },
-      { level: 3, options: [
-        { id: 'walls', name: 'City walls', desc: 'Garrisoned units defend four times as well here', effect: { walls: true } },
-        { id: 'treasury', name: 'Treasury', desc: '+5 stars now', effect: { stars: 5 } } ] },
-      { level: 4, options: [
-        { id: 'census', name: 'Population boom', desc: '+3 population', effect: { pop: 3 } },
-        { id: 'frontier', name: 'Frontier', desc: 'Claims land two tiles out', effect: { border: true } } ] },
-      { level: 5, repeat: true, options: [
-        { id: 'gardens', name: 'Gardens', desc: '+250 score and +1 star per turn', effect: { park: 1, income: 1 } },
-        { id: 'colossus', name: 'Giant', desc: 'A giant joins your army', effect: { unit: 'giant' } } ] },
+    // Choices offered when a city reaches a level. The core game has none: cities earn their
+    // rewards through mosaics. Mods can still add some; see docs/Modding.md.
+    rewards: [],
+
+    /* Mosaics: what you build around a city forms patterns, and a finished pattern rewards the city.
+       Each entry in `grids` is one drawing of the pattern, row by row, one word per tile. It may be
+       turned or mirrored any way. A word is a building, a terrain (with nothing built on it), or
+       road, city, anytemple; "." is any tile. Every tile belongs to one mosaic at most.
+       Effects marked "once" are paid the first time only; the rest last while the pattern stands. */
+    mosaics: {
+      palisade: { name: 'Palisade', desc: 'City walls: garrisoned units defend four times as well', color: '#a8744a',
+        grids: [['lumberhut city lumberhut'], ['lumberhut . .', '. city .', '. . lumberhut']], effect: { walls: true } },
+      market: { name: 'Market', desc: '+2 tesserae a turn', color: '#e2b04a',
+        grids: [['road city road'], ['road . .', '. city .', '. . road']], effect: { income: 2 } },
+      granary: { name: 'Granary', desc: '+3 growth, once', color: '#e8c548',
+        grids: [['farm farm'], ['farm .', '. farm']], effect: { pop: 3 } },
+      milltown: { name: 'Mill town', desc: '+2 tesserae a turn', color: '#f0dfa8',
+        grids: [['farm windmill farm'], ['farm windmill', '. farm'], ['farm . .', '. windmill .', '. . farm']], effect: { income: 2 } },
+      timberyard: { name: 'Timber yard', desc: '+2 tesserae a turn', color: '#8c6a3f',
+        grids: [['lumberhut sawmill lumberhut'], ['lumberhut sawmill', '. lumberhut'], ['lumberhut . .', '. sawmill .', '. . lumberhut']], effect: { income: 2 } },
+      gardens: { name: 'Terraced gardens', desc: '+3 growth once, +1 tessera a turn and 250 points', color: '#7fc96a',
+        grids: [['farm lumberhut', 'lumberhut farm']], effect: { pop: 3, income: 1, park: 1 } },
+      grove: { name: 'Sacred grove', desc: 'Units in this city\'s borders recover fully in a turn, and 250 points', color: '#4f9a63',
+        grids: [['forest foresttemple forest'], ['forest foresttemple', '. forest'], ['forest . .', '. foresttemple .', '. . forest']], effect: { heal: true, park: 1 } },
+      armory: { name: 'Armory', desc: 'Units trained here start as veterans', color: '#9aa7b4',
+        grids: [['mine forge road'], ['mine forge', '. road'], ['mine . .', '. forge .', '. . road']], effect: { veteran: true } },
+      foundry: { name: 'Titan foundry', desc: 'A giant joins your army, once', color: '#c9573a',
+        grids: [['mine forge mine'], ['mine forge', '. mine'], ['mine . .', '. forge .', '. . mine']], effect: { unit: 'giant' } },
+      harbour: { name: 'Grand harbour', desc: '+3 tesserae a turn', color: '#4aa8c9',
+        grids: [['port customs port'], ['port port', '. customs'], ['port customs', '. port'], ['port . .', '. customs .', '. . port']], effect: { income: 3 } },
+      pilgrims: { name: "Pilgrims' way", desc: '+1 tessera a turn and 250 points', color: '#b48ad8',
+        grids: [['anytemple road city'], ['anytemple road', '. city'], ['anytemple . .', '. road .', '. . city']], effect: { income: 1, park: 1 } },
+    },
+
+    /* Seasons follow each other in this order, and everyone can see what comes next. Effects:
+       flood    fields by the water end a unit's move; some grow crops when the season ends
+       vision   units see this many tiles further
+       harvest  growth from harvesting fruit, game and fish is multiplied by this
+       freeze   shallow water becomes ice: land units walk on it, ports close, ships crawl */
+    seasons: [
+      { id: 'spring', name: 'Spring', turns: 4, desc: 'Floods slow units on fields beside the water. Crops may grow there afterwards.', effect: { flood: 0.1 } },
+      { id: 'summer', name: 'Summer', turns: 4, desc: 'Clear days. Units see one tile further.', effect: { vision: 1 } },
+      { id: 'autumn', name: 'Autumn', turns: 4, desc: 'Harvest time. Gathering, hunting and fishing give double growth.', effect: { harvest: 2 } },
+      { id: 'winter', name: 'Winter', turns: 4, desc: 'The shallows freeze. Land units can walk across, and ports are closed.', effect: { freeze: true } },
     ],
 
     tasks: {
@@ -184,8 +219,9 @@ T.BASE = {
       solmere: {
         name: 'Solmere', color: '#e8a21c', color2: '#7b3f12', skin: '#d9a673',
         desc: 'Farmers from sunlit terraces where fruit grows wild and most of the land can be ploughed.',
-        play: 'The gentlest start. Gather the fruit beside your capital on the first turn, then research Farming and let big cities pay for everything else. Open fields give you little cover, so keep a few units at home.',
-        startTech: 'cultivation', startUnit: 'warrior', perks: {},
+        play: 'The gentlest start. Gather the fruit beside your capital on the first turn and leave the tile empty: it grows back, so your cities never stop growing. Research Farming next and fill the gaps with a Granary.',
+        power: { name: 'Second harvest', desc: 'Fruit you gather grows back after six turns.' },
+        startTech: 'cultivation', startUnit: 'warrior', perks: { regrow: { resource: 'fruit', turns: 6 } },
         climate: { ground: '#b7c653', forest: '#6f9a35', trunk: '#70502a', mountain: '#a39b78', snow: '#efe8c8', mods: { crop: 1.5, fruit: 1.5, forest: 0.8, mountain: 0.7 } },
         art: { hat: 'sunhat', tree: 'round', house: 'hut' },
         cities: ['Solmere', 'Aureth', 'Tamsin', 'Oreda', 'Hallowfield', 'Ambrel', 'Corvane', 'Maizel', 'Sunder', 'Ettaby', 'Lurra', 'Wheaton'],
@@ -193,8 +229,9 @@ T.BASE = {
       karrow: {
         name: 'Karrow', color: '#5778a4', color2: '#23344f', skin: '#c99a7a',
         desc: 'Cliff clans who carve their halls out of the rock and trust stone more than strangers.',
-        play: 'Their homeland is full of mountains, and they can cross them from the first turn. Hunt early for a quick first level, then go for Mining, because every ore vein is a fast-growing city. Smithing comes right after it.',
-        startTech: 'climbing', startUnit: 'warrior', perks: { growth: 'game' },
+        play: 'No army is ever far away: units pass through the rock from city to city in a single turn. Take villages quickly, keep a small force, and send it wherever it is needed. Mines and forges fit their land, so aim for the Armory.',
+        power: { name: 'Tunnels', desc: 'A unit in one of your cities, or on a mountain inside your borders, can move straight to any other.' },
+        startTech: 'climbing', startUnit: 'warrior', perks: { growth: 'game', tunnels: true },
         climate: { ground: '#8fa382', forest: '#4a7a62', trunk: '#4b3b30', mountain: '#6f7b8a', snow: '#f2f6fa', mods: { mountain: 1.8, ore: 1.5, forest: 0.8 } },
         art: { hat: 'horned', tree: 'pine', house: 'stone' },
         cities: ['Karrow', 'Stennis', 'Dunmark', 'Holt', 'Brakka', 'Ironfell', 'Craig', 'Scarn', 'Tor', 'Glenn', 'Ulden', 'Ravick'],
@@ -202,8 +239,9 @@ T.BASE = {
       naiori: {
         name: 'Naiori', color: '#17a59a', color2: '#0b4b58', skin: '#b5835a',
         desc: 'Navigators who live on stilts above the tide and think of the sea as a road.',
-        play: 'Fish beside your capital from the first turn and build a port early. Rafts reach villages nobody else can get to. There is more sea on the map when they play, and the way to rule it is Sailing, then Navigation.',
-        startTech: 'fishing', startUnit: 'warrior', perks: { waterBias: 0.18 },
+        play: 'Fish beside your capital from the first turn and build a port early. While others fight over villages, you make your own on the water. Floating cities live on fish and ports, and two ports with a customs house make a Grand harbour.',
+        power: { name: 'Floating cities', desc: 'A unit on a raft or ship in shallow water can found a city there for 6 tesserae.' },
+        startTech: 'fishing', startUnit: 'warrior', perks: { waterBias: 0.18, floatCities: { cost: 6 } },
         climate: { ground: '#9fd175', forest: '#3ea05e', trunk: '#8c6a3f', mountain: '#7f8f77', snow: '#e6f2dc', mods: { fish: 1.7, whale: 2, mountain: 0.5 } },
         art: { hat: 'shell', tree: 'palm', house: 'stilts' },
         cities: ['Naiori', 'Motuan', 'Kelawa', 'Aroa', 'Tepuki', 'Lualei', 'Hane', 'Marama', 'Oku', 'Waiora', 'Rangi', 'Paho'],
@@ -211,8 +249,9 @@ T.BASE = {
       brannoch: {
         name: 'Brannoch', color: '#3f8f46', color2: '#1d3f22', skin: '#d8b08c',
         desc: 'Hunters of the old woods, patient and quiet, who know every deer path in them.',
-        play: 'Game is everywhere and you can hunt it from the first turn, so several cities grow quickly. Archers cost them one star less: research Archery and hold the forest edges. Crops are rare, so skip Farming for a while.',
-        startTech: 'hunting', startUnit: 'warrior', perks: { trainDiscount: { archer: 1 } },
+        play: 'Hunt from the first turn and several cities grow quickly. Move through the trees and nobody sees you coming: wait at the edge with archers, which cost you one less, and strike first. Attacking gives a unit away for a round.',
+        power: { name: 'Woodcraft', desc: 'Your units are hidden while they stand in a forest, unless a rival is next to them.' },
+        startTech: 'hunting', startUnit: 'warrior', perks: { trainDiscount: { archer: 1 }, hideIn: ['forest'], growthCount: 3 },
         climate: { ground: '#7fb04e', forest: '#2e7a3c', trunk: '#59402a', mountain: '#7a8768', snow: '#e8efd8', mods: { forest: 1.8, game: 1.6, crop: 0.6 } },
         art: { hat: 'hood', tree: 'birch', house: 'log' },
         cities: ['Brannoch', 'Oakmere', 'Fennick', 'Rowan', 'Thistley', 'Ashgrove', 'Harrow', 'Elmet', 'Wick', 'Sedge', 'Moss', 'Tarn'],
@@ -220,8 +259,9 @@ T.BASE = {
       zephari: {
         name: 'Zephari', color: '#e25f2c', color2: '#6a2410', skin: '#b67e54',
         desc: 'Riders of the red steppe who pack up their tents and move before anyone hears of it.',
-        play: 'You start with a rider, which covers two tiles a turn. Race for the nearest villages and ruins before the others arrive. Riders hit and run well but fall quickly when caught, and there are few forests to hide in.',
-        startTech: 'riding', startUnit: 'rider', perks: { growth: 'fruit' },
+        play: 'You start with a rider, which covers two tiles a turn. Race for the nearest villages before the others arrive. When a border gets too hot, or better land turns up, pack the city and move it. Guard the caravan: if it falls, the city is gone.',
+        power: { name: 'Nomads', desc: 'Any city but the capital can be packed into a caravan and set up somewhere else, level and all.' },
+        startTech: 'riding', startUnit: 'rider', perks: { growth: 'fruit', nomad: { cost: 3 } },
         climate: { ground: '#d9b470', forest: '#a2a84a', trunk: '#7a5a34', mountain: '#b58a5c', snow: '#f4e5c8', mods: { forest: 0.45, mountain: 0.7, fruit: 1.2, game: 0.7 } },
         art: { hat: 'turban', tree: 'cactus', house: 'tent' },
         cities: ['Zephar', 'Qasim', 'Tirzah', 'Ouzal', 'Merou', 'Sahrin', 'Dafa', 'Iskra', 'Ilat', 'Nazir', 'Rumal', 'Bakhor'],
@@ -229,8 +269,9 @@ T.BASE = {
       vorn: {
         name: 'Vorn', color: '#b4232f', color2: '#3c0f16', skin: '#c79079',
         desc: 'Smiths from the ash fields, where little grows and everyone learns to swing a hammer.',
-        play: 'A hard start, for players who like to attack. You have a swordsman on the first turn and can train more, but two stars fewer and hardly any food. Take a neighbour\'s cities early, or mine the ore in your mountains.',
-        startTech: 'smithing', startUnit: 'swordsman', perks: { startStars: -2, growth: 'game' },
+        play: 'For players who like to attack. You have a swordsman on the first turn, and every fight you win pays for the next one. Sitting still makes you poor, so find a neighbour early and do not let go.',
+        power: { name: 'Spoils of war', desc: 'You earn 3 tesserae for every kill and 8 for every city you take. Your cities of level 2 and up earn one less.' },
+        startTech: 'smithing', startUnit: 'swordsman', perks: { startStars: -2, growth: 'game', bounty: { kill: 3, city: 8 }, cityIncome: -1 },
         climate: { ground: '#8a7d71', forest: '#5d5a3c', trunk: '#37291f', mountain: '#574d4d', snow: '#c9a59a', mods: { fruit: 0.25, crop: 0.25, game: 0.5, ore: 1.8, mountain: 1.3 } },
         art: { hat: 'helm', tree: 'dead', house: 'tower' },
         cities: ['Vorn', 'Skarhold', 'Cindrel', 'Maugh', 'Kharn', 'Ashen', 'Slagg', 'Dross', 'Ember', 'Grimm', 'Anvil', 'Coke'],
@@ -238,8 +279,9 @@ T.BASE = {
       ophira: {
         name: 'Ophira', color: '#8d4fc4', color2: '#3b1d5e', skin: '#e0b89a',
         desc: 'Scholars of the blossom valleys who settle most arguments in a library.',
-        play: 'Every technology costs them one star less, and they start with two extra stars, so they learn faster than anyone. Scholarship makes the later ones cheaper still. Nothing helps them in a fight, so guard your cities while you study.',
-        startTech: 'pilgrimage', startUnit: 'warrior', perks: { techDiscount: 1, startStars: 2, growth: 'fruit' },
+        play: 'Every technology costs you one less, and some cost nothing at all. Scout early: the more tribes you have met, the more there is to copy. Nothing helps you in a fight, so guard your cities while you study.',
+        power: { name: 'Borrowed knowledge', desc: 'Every six turns you can copy a technology for free from a tribe whose city you have seen.' },
+        startTech: 'pilgrimage', startUnit: 'warrior', perks: { techDiscount: 1, startStars: 2, growth: 'fruit', copyTech: { every: 6 } },
         climate: { ground: '#a8c48f', forest: '#d27bb0', trunk: '#6d4a55', mountain: '#9b90ac', snow: '#f5ecf8', mods: { fruit: 1.3 } },
         art: { hat: 'diadem', tree: 'blossom', house: 'dome' },
         cities: ['Ophira', 'Lysant', 'Thessaly', 'Iolan', 'Amaris', 'Calyx', 'Selene', 'Vesper', 'Elysse', 'Mirea', 'Cythe', 'Orrin'],
@@ -247,8 +289,9 @@ T.BASE = {
       frostmark: {
         name: 'Frostmark', color: '#3fb6d8', color2: '#11475e', skin: '#e8c8b8',
         desc: 'Wardens of the white north who have outlasted every winter so far.',
-        play: 'You start with a defender, and theirs are the toughest there are. Put one in a village and it is very hard to move. Fruit and crops are scarce in the snow, so grow by hunting and fishing. Defenders hit softly: train something sharper before you attack.',
-        startTech: 'shieldwall', startUnit: 'defender', perks: { unitOverrides: { defender: { def: 3.5 } }, growth: 'game' },
+        play: 'Water that stops everyone else is a road for you, in any season. Your defenders are the toughest there are: put one in a village and it is very hard to move. They hit softly, so bring something sharper before you attack.',
+        power: { name: 'Walking winter', desc: 'Water next to your land units freezes, so they can cross the sea on foot.' },
+        startTech: 'shieldwall', startUnit: 'defender', perks: { unitOverrides: { defender: { def: 3.5 } }, growth: 'game', growthCount: 3, freeze: true },
         climate: { ground: '#dfeaf0', forest: '#7fa4a0', trunk: '#4e4a4a', mountain: '#a4bccb', snow: '#ffffff', mods: { crop: 0.4, fruit: 0.6, game: 1.3, fish: 1.3 } },
         art: { hat: 'furcap', tree: 'frost', house: 'igloo' },
         cities: ['Frostmark', 'Vinter', 'Hrafn', 'Svala', 'Isgard', 'Tundel', 'Kolbe', 'Skadi', 'Rime', 'Norrby', 'Hvit', 'Sigurn'],
@@ -256,8 +299,9 @@ T.BASE = {
       ixara: {
         name: 'Ixara', color: '#d6336c', color2: '#5a0f2c', skin: '#a8714a',
         desc: 'Huntresses of the deep jungle. Its women lead the tribe and do its fighting, and few outsiders see who shot first.',
-        play: 'You start with an archer, which hits from two tiles away. Keep a warrior in front of it, because archers are weak up close. The jungle is thick with fruit, so Cultivation gives your capital its first level.',
-        startTech: 'archery', startUnit: 'archer', perks: { growth: 'fruit' },
+        play: 'You start with an archer, which hits from two tiles away. Grow jungle on the side your enemies come from: they stumble in, lose their turn, and your archers do the rest. Fruit is everywhere, so Cultivation gives your capital its first level.',
+        power: { name: 'Living jungle', desc: 'You can grow forest from the start for 2 tesserae. Forests in your borders catch rivals, who cannot act on the turn they enter. Your own units pass through any forest freely.' },
+        startTech: 'archery', startUnit: 'archer', perks: { growth: 'fruit', snare: ['forest'], swift: ['forest'], actions: { grow: { tech: null, cost: 2 } } },
         climate: { ground: '#64a84c', forest: '#2f8f4e', trunk: '#5a3b22', mountain: '#6f8a62', snow: '#d8f0c8', mods: { forest: 1.7, fruit: 1.6, game: 1.3, crop: 0.6 } },
         art: { hat: 'feathers', tree: 'jungle', house: 'treehut', figure: 'feminine', hair: '#2b1a12' },
         cities: ['Ixara', 'Yaxhi', 'Coralla', 'Mixil', 'Teonah', 'Ulmira', 'Zinnia', 'Quila', 'Sabaya', 'Oyana', 'Kesh', 'Liriel'],

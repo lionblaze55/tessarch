@@ -29,8 +29,29 @@
     content.applied = applied;
     content.techIds = Object.keys(content.techs);
     content.tribeIds = Object.keys(content.tribes);
+    content.mosaicIds = Object.keys(content.mosaics || {});
+    content.mosaicShapes = {};
+    for (const id of content.mosaicIds) content.mosaicShapes[id] = shapesOf(content.mosaics[id].grids);
     return content;
   };
+  /* Turns the drawings of a mosaic into lists of cells, one list for each way it can be turned or
+     mirrored: [[dx, dy, what], ...]. The first cell is always at 0, 0. */
+  function shapesOf(grids) {
+    const out = new Map();
+    for (const grid of grids || []) {
+      const cells = [];
+      grid.forEach((row, y) => String(row).trim().split(/\s+/).forEach((what, x) => { if (what !== '.') cells.push([x, y, what]); }));
+      if (!cells.length) continue;
+      for (let k = 0; k < 8; k++) {
+        const turned = cells.map(([x, y, w]) => { if (k & 1) x = -x; if (k & 2) y = -y; return k & 4 ? [y, x, w] : [x, y, w]; })
+          .sort((p, q) => p[1] - q[1] || p[0] - q[0]);
+        const [ox, oy] = turned[0];
+        const shape = turned.map(([x, y, w]) => [x - ox, y - oy, w]);
+        out.set(JSON.stringify(shape), shape);
+      }
+    }
+    return [...out.values()];
+  }
   T.db = T.buildDB([]);
   T.useMods = function (mods) { T.db = T.buildDB(mods); defCache = {}; return T.db; };
 
@@ -89,6 +110,14 @@
   };
   const hasSkill = (S, u, sk) => T.unitDef(S, u.o, u.t).skills.includes(sk);
   T.hasSkill = hasSkill;
+  // What a tribe can do that others can't; the ids are listed in docs/Modding.md
+  const perk = (S, p, id) => (T.tribeOf(S, p).perks || {})[id];
+  T.perk = perk;
+  // An action as this tribe knows it: perks.actions can change its cost or the tech it needs
+  T.actionDef = function (S, p, id) {
+    const def = T.db.actions[id], own = (perk(S, p, 'actions') || {})[id];
+    return def && own ? { ...def, ...own } : def;
+  };
   T.hasTech = (S, p, tech) => !tech || !!S.players[p].techs[tech];
 
   // ---------- New game and map generation ----------
@@ -132,8 +161,9 @@
     const unit = db.units[tribe.startUnit] || db.units.warrior, tech = db.techs[tribe.startTech];
     const low = id => db.units[id] ? db.units[id].name.toLowerCase() : id;
     const cap = s => s[0].toUpperCase() + s.slice(1);
-    const stars = n => `${n} star${n === 1 ? '' : 's'}`;
-    const facts = [['Starts with', `${tech ? tech.name + ' and ' : ''}${/^[aeiou]/i.test(unit.name) ? 'an' : 'a'} ${unit.name.toLowerCase()}`]];
+    const stars = n => `${n} tessera${n === 1 ? '' : 'e'}`;
+    const facts = tribe.power ? [[tribe.power.name, tribe.power.desc]] : [];
+    facts.push(['Starts with', `${tech ? tech.name + ' and ' : ''}${/^[aeiou]/i.test(unit.name) ? 'an' : 'a'} ${unit.name.toLowerCase()}`]);
     const extra = [];
     if (p.startStars) extra.push(`${stars(Math.abs(p.startStars))} ${p.startStars > 0 ? 'more' : 'fewer'} at the start`);
     if (p.techDiscount) extra.push(`every technology costs ${stars(p.techDiscount)} less`);
@@ -141,7 +171,7 @@
     const STAT = { def: 'defence', atk: 'attack', hp: 'health', mv: 'movement', rng: 'range', cost: 'cost' };
     for (const [u, o] of Object.entries(p.unitOverrides || {})) for (const [k, v] of Object.entries(o)) if (STAT[k] && db.units[u]) extra.push(`${low(u)}s have ${v} ${STAT[k]} instead of ${db.units[u][k]}`);
     if (p.waterBias > 0) extra.push('more sea on the map');
-    if (extra.length) facts.push(['Special', cap(extra.join('; '))]);
+    if (extra.length) facts.push(['Also', cap(extra.join('; '))]);
     const gr = T.growthOf(tribe);
     if (gr) facts.push(['First level', `${p.growthCount || 2} ${db.resources[gr.resource].name.toLowerCase()} by the capital, ${gr.free ? 'ready from turn 1' : 'with ' + db.techs[gr.tech].name}`]);
     const named = ok => Object.keys(mods).filter(k => ok(mods[k])).sort((a, b) => mods[b] - mods[a]).map(k => (db.resources[k] ? db.resources[k].name : db.terrains[k] ? db.terrains[k].name + 's' : '').toLowerCase()).filter(Boolean);
@@ -206,7 +236,7 @@
       v: 1, size, seed: (opts.seed >>> 0) || 1, rng: (opts.seed >>> 0) || 1,
       tiles: [], cities: {}, units: {}, players: [], turn: 0, cur: 0, nextId: 1,
       mode: opts.mode || 'conquest', maxTurns: opts.maxTurns || db.rules.renownTurns,
-      mapType: L ? 'custom' : (opts.map || 'continents'), mapName: L ? (L.name || 'Custom map') : undefined, over: null, log: [], difficulty: opts.difficulty || 'normal',
+      mapType: L ? 'custom' : (opts.map || 'continents'), mapName: L ? (L.name || 'Custom map') : undefined, seasons: opts.seasons !== false, over: null, log: [], difficulty: opts.difficulty || 'normal',
     };
     const n = opts.players.length;
     opts.players.forEach((pl, i) => {
@@ -405,11 +435,188 @@
     return names[0] + ' ' + (used.length + 1);
   }
 
+  // ---------- Seasons ----------
+  /* The season on a given turn (now, by default): its data plus `left`, the turns until the next one,
+     and `next`. Null when the game is played without seasons. */
+  T.season = function (S, turn) {
+    const list = T.db.seasons || [];
+    if (!S.seasons || !list.length) return null;
+    const year = list.reduce((n, q) => n + q.turns, 0);
+    let t = (turn === undefined ? S.turn : turn) % year;
+    for (let i = 0; i < list.length; i++) {
+      if (t < list[i].turns) return { ...list[i], effect: list[i].effect || {}, left: list[i].turns - t, next: list[(i + 1) % list.length] };
+      t -= list[i].turns;
+    }
+    return null;
+  };
+  const seasonal = (S, key) => { const q = T.season(S); return q ? q.effect[key] : undefined; };
+  // Is this water solid enough to walk on? Either winter froze it, or a tribe that brings its own frost.
+  T.frozen = (S, t) => !!T.db.terrains[t.t].water && (t.ice > S.turn || (!!T.db.terrains[t.t].freezes && !!seasonal(S, 'freeze')));
+  T.flooded = (S, t) => t.t === 'field' && !t.city && !t.road && !!seasonal(S, 'flood') && neighbors(S, t.x, t.y).some(([x, y]) => T.db.terrains[tile(S, x, y).t].water);
+
+  // Runs whenever the turn number goes up
+  function newRound(S, ev) {
+    const before = T.season(S, S.turn - 1), now = T.season(S);
+    if (now && before && now.id !== before.id) {
+      if (before.effect.flood) for (const t of S.tiles) {
+        // The water leaves good soil behind
+        const wet = t.t === 'field' && !t.r && !t.b && !t.city && !t.village && !t.ruin && !t.road && neighbors(S, t.x, t.y).some(([x, y]) => T.db.terrains[tile(S, x, y).t].water);
+        if (wet && T.db.resources.crop && rnd(S) < before.effect.flood) t.r = 'crop';
+      }
+      ev.push({ type: 'season', id: now.id });
+    }
+    for (const t of S.tiles) {
+      if (t.ice !== undefined && t.ice <= S.turn) delete t.ice;
+      if (t.back && t.back[1] <= S.turn) {
+        if (!t.r && !t.b && !t.city && !t.village && T.db.resources[t.back[0]] && T.db.resources[t.back[0]].terrain === t.t) t.r = t.back[0];
+        delete t.back;
+      }
+    }
+    // Whoever stands on ice that has melted takes to a raft
+    for (const u of Object.values(S.units)) {
+      const t = tile(S, u.x, u.y);
+      if (!T.db.terrains[t.t].water || t.road || T.frozen(S, t) || T.unitDef(S, u.o, u.t).naval || hasSkill(S, u, 'seaborne') || !T.db.units.raft) continue;
+      u.cargo = u.t; u.t = 'raft';
+      ev.push({ type: 'afloat', u: u.id, x: u.x, y: u.y });
+    }
+  }
+  // Frost follows the units of a tribe that brings it
+  function frost(S, u) {
+    if (!perk(S, u.o, 'freeze') || T.unitDef(S, u.o, u.t).naval) return;
+    for (const [x, y] of [[u.x, u.y], ...neighbors(S, u.x, u.y)]) {
+      const t = tile(S, x, y);
+      if (T.db.terrains[t.t].water) t.ice = S.turn + 2;
+    }
+  }
+
+  // ---------- Mosaics ----------
+  const landMark = (S, t) => t.city || t.village;
+  // Does a tile fit a word of a mosaic's drawing?
+  function fits(S, c, t, what) {
+    if (what === 'city') return t.city === c.id;
+    if (t.o !== c.id || landMark(S, t)) return false;
+    if (what === 'road') return !!t.road;
+    if (what === 'anytemple') return !!(t.b && (T.db.buildings[t.b] || {}).temple);
+    if (T.db.buildings[what]) return t.b === what;
+    return t.t === what && !t.b;
+  }
+  const usedTiles = (S, c, except) => {
+    const out = new Set();
+    for (const [id, cells] of Object.entries(c.mosaics || {})) if (id !== except) for (const i of cells) out.add(i);
+    return out;
+  };
+  // Where a shape lands when its first cell is on tile x, y: a list of [tile, what], or null when it leaves the city
+  function lay(S, c, shape, x, y) {
+    const out = [];
+    for (const [dx, dy, what] of shape) {
+      if (!inb(S, x + dx, y + dy)) return null;
+      const t = tile(S, x + dx, y + dy);
+      if (what === 'city' ? t.city !== c.id : t.o !== c.id || landMark(S, t)) return null;
+      out.push([t, what]);
+    }
+    return out;
+  }
+  const landOf = (S, c) => S.tiles.filter(t => t.o === c.id);
+  T.mosaicEffect = (S, c, key) => {
+    let n = 0;
+    for (const id of Object.keys(c.mosaics || {})) { const v = ((T.db.mosaics[id] || {}).effect || {})[key]; if (v) n += v === true ? 1 : v; }
+    return n;
+  };
+  T.walled = (S, c) => !!c.walls || !!T.mosaicEffect(S, c, 'walls');
+
+  // Drops patterns that no longer hold and finds the ones just finished
+  function checkMosaics(S, c, ev) {
+    if (!c) return;
+    c.mosaics = c.mosaics || {}; c.earned = c.earned || {};
+    const land = landOf(S, c);
+    for (const id of Object.keys(c.mosaics)) {
+      const set = new Set(c.mosaics[id]);
+      const holds = (T.db.mosaicShapes[id] || []).some(shape => land.some(t => { const p = lay(S, c, shape, t.x, t.y); return p && p.every(([q, w]) => fits(S, c, q, w) && (w === 'city' || set.has(idx(S, q.x, q.y)))); }));
+      if (!holds) { delete c.mosaics[id]; ev.push({ type: 'mosaicbroken', id, city: c.id, x: c.x, y: c.y, o: c.o }); }
+    }
+    for (const id of T.db.mosaicIds) {
+      if (c.mosaics[id]) continue;
+      const used = usedTiles(S, c);
+      let hit = null;
+      for (const shape of T.db.mosaicShapes[id]) {
+        for (const t of land) {
+          const p = lay(S, c, shape, t.x, t.y);
+          if (p && p.every(([q, w]) => fits(S, c, q, w) && !used.has(idx(S, q.x, q.y)))) { hit = p; break; }
+        }
+        if (hit) break;
+      }
+      if (!hit) continue;
+      c.mosaics[id] = hit.filter(([, w]) => w !== 'city').map(([q]) => idx(S, q.x, q.y));
+      const first = !c.earned[id], e = T.db.mosaics[id].effect || {};
+      c.earned[id] = true;
+      ev.push({ type: 'mosaic', id, city: c.id, x: c.x, y: c.y, o: c.o, first, cells: hit.map(([q]) => [q.x, q.y]) });
+      if (first) applyReward(S, c, { effect: { pop: e.pop, stars: e.stars, unit: e.unit, border: e.border, survey: e.survey } }, ev);
+    }
+  }
+
+  // The action that turns a tile into what a pattern asks for, if this tile allows it: { id, beside } or null.
+  // `beside` is a building it needs next door that is not there yet.
+  function maker(S, p, t, what) {
+    for (const id of Object.keys(T.db.actions)) {
+      const def = T.actionDef(S, p, id), need = def.need || {};
+      const makes = what === 'road' ? def.road : what === 'anytemple' ? (T.db.buildings[def.building] || {}).temple : T.db.buildings[what] ? def.building === what : def.terrain === what && !('building' in def);
+      if (!makes || need.monument) continue;
+      if (needOk(S, p, t, need)) return { id };
+      if (need.adjacent && needOk(S, p, t, { ...need, adjacent: null })) return { id, beside: need.adjacent };
+    }
+    return null;
+  }
+  /* What a city could still complete: [{ id, cells: [[x, y, what, done]], steps: [{x, y, id, tech}], cost, techs }],
+     the closest to done first, at most `per` for each pattern. The interface shows these as hints and the
+     computer players build towards them. */
+  T.mosaicPlans = function (S, c, per) {
+    const land = landOf(S, c), used = usedTiles(S, c), out = [], p = c.o, pl = S.players[p];
+    // For each tile and word, worked out once: true when it fits already, false when it can't, else how to make it
+    const known = new Map();
+    const look = (x, y, what) => {
+      if (!inb(S, x, y)) return false;
+      const i = idx(S, x, y), k = i + what;
+      let v = known.get(k);
+      if (v === undefined) {
+        const t = S.tiles[i];
+        v = what === 'city' ? t.city === c.id : t.o === c.id && !landMark(S, t) && !used.has(i) && (fits(S, c, t, what) || maker(S, p, t, what) || false);
+        known.set(k, v);
+      }
+      return v;
+    };
+    const weight = q => q.steps.length + q.techs.length * 1.5;
+    const order = (a, b) => weight(a) - weight(b) || a.cost - b.cost;
+    for (const id of T.db.mosaicIds) {
+      if ((c.mosaics || {})[id]) continue;
+      const found = [];
+      for (const shape of T.db.mosaicShapes[id]) for (const t of land) {
+        const steps = [];
+        let ok = true;
+        for (const [dx, dy, what] of shape) {
+          const v = look(t.x + dx, t.y + dy, what);
+          if (!v) { ok = false; break; }
+          if (v !== true) steps.push({ x: t.x + dx, y: t.y + dy, id: v.id, beside: v.beside });
+        }
+        // A pattern with nothing left to do finishes by itself; it is not a plan
+        if (!ok || !steps.length) continue;
+        // A neighbour that is part of the same plan counts as there already
+        if (steps.some(q => q.beside && !shape.some(w => w[2] === q.beside))) continue;
+        for (const q of steps) q.tech = T.actionDef(S, p, q.id).tech;
+        const cost = steps.reduce((n, q) => n + (T.actionDef(S, p, q.id).cost || 0), 0);
+        const techs = [...new Set(steps.map(q => q.tech).filter(q => q && !pl.techs[q]))];
+        found.push({ id, cells: shape.map(([dx, dy, w]) => [t.x + dx, t.y + dy, w, look(t.x + dx, t.y + dy, w) === true]), steps, cost, techs });
+      }
+      found.sort(order);
+      out.push(...found.slice(0, per || 1));
+    }
+    return out.sort(order);
+  };
+
   function foundCity(S, x, y, owner, capital) {
     const t = tile(S, x, y);
     const c = {
       id: 'c' + (S.nextId++), x, y, o: owner, name: cityName(S, owner), level: 1, pop: 0, cap: !!capital, capOf: capital ? owner : undefined,
-      walls: false, income: 0, parks: 0, pending: [], radius: 1, connected: false, born: S.turn,
+      walls: false, income: 0, parks: 0, pending: [], radius: 1, connected: false, born: S.turn, mosaics: {}, earned: {},
     };
     S.cities[c.id] = c;
     t.city = c.id; t.village = false; t.r = null; t.ruin = false; t.t = 'field'; t.b = null; t.road = false;
@@ -439,7 +646,7 @@
 
   function visionOf(S, u) {
     const t = tile(S, u.x, u.y);
-    return (hasSkill(S, u, 'farsight') ? 2 : 1) + (T.db.terrains[t.t].vision || 0);
+    return (hasSkill(S, u, 'farsight') ? 2 : 1) + (T.db.terrains[t.t].vision || 0) + (seasonal(S, 'vision') || 0);
   }
 
   const unitAt = (S, x, y) => { const id = tile(S, x, y).u; return id ? S.units[id] : null; };
@@ -490,6 +697,8 @@
     let n = c.level + (T.isCapitalOf(S, c) ? 1 : 0) + (c.workshop || 0) + (c.income || 0); // workshop: saves from before 1.1
     const occupant = unitAt(S, c.x, c.y);
     if (occupant && occupant.o !== c.o) return 0;
+    if (c.level > 1) n += perk(S, c.o, 'cityIncome') || 0;
+    n += T.mosaicEffect(S, c, 'income');
     for (const t of S.tiles) {
       if (t.o !== c.id || !t.b) continue;
       const b = T.db.buildings[t.b]; if (!b) continue;
@@ -509,7 +718,7 @@
     let s = 0;
     for (const id of Object.keys(pl.techs)) s += ((T.db.techs[id] || {}).tier || 0) * R.tier;
     for (const e of pl.explored) if (e) s += R.tile;
-    for (const c of T.citiesOf(S, p)) s += R.city + c.level * R.cityLevel + c.parks * R.park;
+    for (const c of T.citiesOf(S, p)) s += R.city + c.level * R.cityLevel + (c.parks + T.mosaicEffect(S, c, 'park')) * R.park;
     for (const u of T.unitsOf(S, p)) s += T.unitDef(S, p, u.t).cost * R.unitCost;
     for (const t of S.tiles) {
       if (!t.b || !t.o || !S.cities[t.o] || S.cities[t.o].o !== p) continue;
@@ -523,7 +732,8 @@
   T.unitVisible = function (S, viewer, u) {
     if (viewer == null || u.o === viewer) return true;
     if (!S.players[viewer].explored[idx(S, u.x, u.y)]) return false;
-    if (!hasSkill(S, u, 'stealth') || u.revealed) return true;
+    const hides = perk(S, u.o, 'hideIn');
+    if (u.revealed || !(hasSkill(S, u, 'stealth') || (hides && hides.includes(tile(S, u.x, u.y).t) && !tile(S, u.x, u.y).city))) return true;
     return neighbors(S, u.x, u.y).some(([x, y]) => {
       const q = unitAt(S, x, y);
       return (q && q.o === viewer);
@@ -541,12 +751,13 @@
         if (!u.cargo) return false;
         return !terr.needTech || T.hasTech(S, u.o, terr.needTech);
       }
-      return !terr.needTech || T.hasTech(S, u.o, terr.needTech);
+      // Anyone already afloat can manage the shallows, even a tribe that never learned to fish
+      return !terr.needTech || !!terr.freezes || T.hasTech(S, u.o, terr.needTech);
     }
     if (terr.water) {
       if (hasSkill(S, u, 'seaborne')) return true;
       // A land unit may only step on water at a friendly port, or along a bridge
-      if (t.road) return true;
+      if (t.road || T.frozen(S, t)) return true;
       if (t.b !== 'port') return false;
       const ct = t.o && S.cities[t.o];
       return !!ct && ct.o === u.o && T.hasTech(S, u.o, 'fishing');
@@ -565,6 +776,7 @@
     const out = {};
     if (u.moved && !(u.attacked && hasSkill(S, u, 'withdraw') && u.canEscape)) return out;
     const d = T.unitDef(S, u.o, u.t);
+    const swift = perk(S, u.o, 'swift') || [];
     const creep = hasSkill(S, u, 'pathfinder'), sneak = hasSkill(S, u, 'slip');
     const best = {};
     const budget = (u.canEscape ? 1 : d.mv) * 2;
@@ -582,8 +794,11 @@
         let left = cur.left - (roadLink ? 1 : 2);
         if (left < 0) continue;
         const naval = d.naval;
-        if (!creep && terr.stop && !nt.road) left = 0;
-        if (!naval && nt.b === 'port' && !nt.road) left = 0;
+        const ice = T.frozen(S, nt);
+        if (!creep && terr.stop && !nt.road && !swift.includes(nt.t)) left = 0;
+        if (!naval && nt.b === 'port' && !nt.road && !ice) left = 0;
+        if (naval && ice) left = 0;
+        if (!naval && !creep && T.flooded(S, nt)) left = 0;
         if (naval && terr.land) left = 0;
         if (!sneak && enemyAdj(S, u, nx, ny)) left = 0;
         const k = nx + ',' + ny;
@@ -594,8 +809,17 @@
         q.push(node);
       }
     }
+    // Tunnels: from one end straight to any other that is free. It takes the whole move.
+    if (perk(S, u.o, 'tunnels') && !d.naval && !u.canEscape && T.tunnel(S, u.o, tile(S, u.x, u.y))) {
+      for (const t of S.tiles) {
+        const k = t.x + ',' + t.y;
+        if (!out[k] && !(t.x === u.x && t.y === u.y) && T.tunnel(S, u.o, t) && T.canEnter(S, u, t.x, t.y)) out[k] = { x: t.x, y: t.y, left: 0, from: u.x + ',' + u.y, tunnel: true };
+      }
+    }
     return out;
   };
+  // The ends of a tribe's tunnels: its cities, and mountains inside its borders
+  T.tunnel = (S, p, t) => !!t.o && !!S.cities[t.o] && S.cities[t.o].o === p && (!!t.city || t.t === 'mountain');
 
   T.pathTo = function (reach, u, x, y) {
     const path = [[x, y]];
@@ -631,7 +855,7 @@
   function defBonus(S, v) {
     const t = tile(S, v.x, v.y), terr = T.db.terrains[t.t], R = T.db.rules;
     const c = t.city && S.cities[t.city];
-    if (c && c.o === v.o && hasSkill(S, v, 'garrison')) return c.walls ? R.wallBonus : R.garrisonBonus;
+    if (c && c.o === v.o && hasSkill(S, v, 'garrison')) return T.walled(S, c) ? R.wallBonus : R.garrisonBonus;
     if (terr.defTech && T.hasTech(S, v.o, terr.defTech)) return R.terrainBonus;
     return 1;
   }
@@ -679,7 +903,7 @@
   /* Why an action is not available right now, or null when it is. Anything that
      returns a string here is shown disabled in the interface with that reason. */
   T.actionBlock = function (S, p, x, y, id) {
-    const def = T.db.actions[id], t = tile(S, x, y), pl = S.players[p];
+    const def = T.actionDef(S, p, id), t = tile(S, x, y), pl = S.players[p];
     if (!def) return 'Unknown action';
     if (!pl.explored[idx(S, x, y)]) return 'Not explored';
     const owned = t.o && S.cities[t.o] && S.cities[t.o].o === p;
@@ -700,7 +924,7 @@
     }
     const occ = unitAt(S, x, y);
     if (occ && occ.o !== p) return 'An enemy is standing here';
-    if ((def.cost || 0) > pl.stars) return 'Not enough stars';
+    if ((def.cost || 0) > pl.stars) return 'Not enough tesserae';
     return null;
   };
 
@@ -708,7 +932,8 @@
     const out = [];
     const t = tile(S, x, y);
     const owned = t.o && S.cities[t.o] && S.cities[t.o].o === p;
-    for (const [id, def] of Object.entries(T.db.actions)) {
+    for (const id of Object.keys(T.db.actions)) {
+      const def = T.actionDef(S, p, id);
       const need = def.need || {};
       if (!needOk(S, p, t, need)) continue;
       if (!owned && !need.anyBorder && !def.unit) continue;
@@ -728,7 +953,7 @@
     if (d.tech && !pl.techs[d.tech]) return 'Needs ' + ((T.db.techs[d.tech] || {}).name || d.tech);
     if (tile(S, c.x, c.y).u) return 'The city tile is occupied';
     if (T.supported(S, c) >= T.unitCap(S, c)) return 'City is at its unit limit';
-    if (d.cost > pl.stars) return 'Not enough stars';
+    if (d.cost > pl.stars) return 'Not enough tesserae';
     return null;
   };
 
@@ -794,7 +1019,8 @@
     while (c.pop >= c.level + 1) {
       c.pop -= c.level + 1;
       c.level++;
-      c.pending.push(c.level);
+      if (T.rewardFor(c.level)) c.pending.push(c.level);
+      if (c.level >= (T.db.rules.borderLevel || 99) && c.radius < 2) { c.radius = 2; claim(S, c); reveal(S, c.o, c.x, c.y, 3); }
       events.push({ type: 'levelup', city: c.id, level: c.level, x: c.x, y: c.y });
     }
   }
@@ -838,6 +1064,49 @@
     }
   }
 
+  // ---------- Things only some units or tribes can do ----------
+  // Wrecking a rival's building: the unit has to start its turn on it, so the owner gets a turn to respond
+  T.canPillage = function (S, u) {
+    const t = tile(S, u.x, u.y);
+    return !u.moved && !u.attacked && !!t.b && t.b !== 'monument' && !!t.o && !!S.cities[t.o] && S.cities[t.o].o !== u.o && !T.unitDef(S, u.o, u.t).noPillage;
+  };
+  const tooClose = (S, x, y) => S.tiles.some(t => (t.city || t.village) && dist(x, y, t.x, t.y) < T.db.rules.citySpacing);
+  /* Why this unit cannot found a city where it stands, or null when it can. Two kinds can: a caravan
+     carrying a packed city, and a ship of a tribe that builds on the water. */
+  T.foundBlock = function (S, u) {
+    const t = tile(S, u.x, u.y), terr = T.db.terrains[t.t], sea = perk(S, u.o, 'floatCities');
+    const naval = !!T.unitDef(S, u.o, u.t).naval;
+    if (u.city) { if (naval || !terr.land || terr.needTech) return 'Needs open land'; }
+    else if (!sea || !naval) return 'This unit cannot found a city';
+    else if (!terr.freezes) return 'Needs shallow water';
+    if (u.attacked) return 'This unit has already acted';
+    if (t.b || t.ruin || t.village || t.city) return 'Something is in the way';
+    if (t.o && S.cities[t.o] && S.cities[t.o].o !== u.o) return 'Inside enemy borders';
+    if (tooClose(S, u.x, u.y)) return `At least ${T.db.rules.citySpacing} tiles from any other city or village`;
+    if (!u.city && S.players[u.o].stars < sea.cost) return 'Not enough tesserae';
+    return null;
+  };
+  T.packBlock = function (S, c) {
+    const nomad = perk(S, c.o, 'nomad');
+    if (!nomad || !T.db.units.caravan) return 'Only nomads can move a city';
+    if (T.isCapitalOf(S, c)) return 'The capital stays where it is';
+    if (T.citiesOf(S, c.o).length < 2) return 'You need another city to stay behind';
+    if (tile(S, c.x, c.y).u) return 'The city tile is occupied';
+    if (S.players[c.o].stars < nomad.cost) return 'Not enough tesserae';
+    return null;
+  };
+  // Two tribes have met once one has seen a city of the other
+  T.hasMet = (S, p, q) => p !== q && S.players[q].alive && T.citiesOf(S, q).some(c => S.players[p].explored[idx(S, c.x, c.y)]);
+  // Technologies a scholar tribe could copy right now, and why not if it can't
+  T.copyable = (S, p) => (perk(S, p, 'copyTech') ? T.db.techIds.filter(id => T.canResearch(S, p, id) && S.players.some(q => q.techs[id] && T.hasMet(S, p, q.id))) : []);
+  T.copyWait = (S, p) => { const every = (perk(S, p, 'copyTech') || {}).every || 0, at = S.players[p].copied; return at === undefined ? Math.max(0, 3 - S.turn) : Math.max(0, at + every - S.turn); };
+  T.copyBlock = function (S, p, id) {
+    if (!perk(S, p, 'copyTech')) return 'Your tribe cannot copy technologies';
+    const wait = T.copyWait(S, p);
+    if (wait) return `Ready in ${wait} turn${wait > 1 ? 's' : ''}`;
+    return T.copyable(S, p).includes(id) ? null : 'No tribe you have met knows this';
+  };
+
   // ---------- Applying actions ----------
   /* Every action: { k: kind, p: player, ...args }. Returns an error string or null. */
   T.check = function (S, a) {
@@ -879,6 +1148,19 @@
         const u = S.units[a.u]; if (!u || u.o !== a.p) return 'No such unit';
         return pl.techs.devotion ? null : 'Needs Devotion';
       }
+      case 'pillage': {
+        const u = S.units[a.u]; if (!u || u.o !== a.p) return 'No such unit';
+        return T.canPillage(S, u) ? null : 'Nothing to pillage here';
+      }
+      case 'found': {
+        const u = S.units[a.u]; if (!u || u.o !== a.p) return 'No such unit';
+        return T.foundBlock(S, u);
+      }
+      case 'pack': {
+        const c = S.cities[a.c]; if (!c || c.o !== a.p) return 'Not your city';
+        return T.packBlock(S, c);
+      }
+      case 'copy': return T.copyBlock(S, a.p, a.id);
       case 'upgrade': {
         const u = S.units[a.u]; if (!u || u.o !== a.p) return 'No such unit';
         const d = T.unitDef(S, a.p, u.t);
@@ -887,7 +1169,7 @@
         if (up.tech && !pl.techs[up.tech]) return 'Needs ' + T.db.techs[up.tech].name;
         const t = tile(S, u.x, u.y);
         if (t.b !== 'port') return 'Must be at a port';
-        if (pl.stars < up.cost) return 'Not enough stars';
+        if (pl.stars < up.cost) return 'Not enough tesserae';
         return null;
       }
       case 'train': {
@@ -901,7 +1183,7 @@
       }
       case 'tech': {
         if (!T.canResearch(S, a.p, a.id)) return 'Cannot research this yet';
-        return T.techCost(S, a.p, a.id) > pl.stars ? 'Not enough stars' : null;
+        return T.techCost(S, a.p, a.id) > pl.stars ? 'Not enough tesserae' : null;
       }
       case 'reward': {
         const c = S.cities[a.c]; if (!c || c.o !== a.p || !c.pending.length) return 'No reward to pick';
@@ -928,7 +1210,7 @@
         const own = t.o && S.cities[t.o] && S.cities[t.o].o === u.o;
         const amt = own ? T.db.rules.recoverInBorders : T.db.rules.recoverOutside;
         const before = u.hp;
-        u.hp = Math.min(u.max, u.hp + amt);
+        u.hp = own && T.mosaicEffect(S, S.cities[t.o], 'heal') ? u.max : Math.min(u.max, u.hp + amt);
         u.moved = u.attacked = true;
         ev.push({ type: 'heal', x: u.x, y: u.y, n: u.hp - before });
         break;
@@ -966,10 +1248,52 @@
         ev.push({ type: 'upgrade', x: u.x, y: u.y });
         break;
       }
+      case 'pillage': {
+        const u = S.units[a.u], t = tile(S, u.x, u.y), c = S.cities[t.o];
+        const was = t.b, gain = T.db.rules.pillageStars || 0;
+        raze(S, t, c, ev);
+        pl.stars += gain;
+        u.moved = u.attacked = true; u.revealed = true;
+        ev.push({ type: 'pillage', x: t.x, y: t.y, b: was, o: u.o, from: c.o, n: gain });
+        recomputeConnections(S, c.o, ev);
+        checkMosaics(S, c, ev);
+        break;
+      }
+      case 'found': {
+        const u = S.units[a.u], t = tile(S, u.x, u.y), old = u.city;
+        removeUnit(S, u);
+        if (!old) { pl.stars -= perk(S, a.p, 'floatCities').cost; t.float = true; }
+        delete t.ice;
+        const c = foundCity(S, u.x, u.y, a.p, false);
+        if (old) { Object.assign(c, { name: old.name, level: old.level, pop: old.pop, walls: old.walls, income: old.income, parks: old.parks, earned: old.earned, moved: S.turn }); if (c.level >= (T.db.rules.borderLevel || 99)) { c.radius = 2; claim(S, c); } }
+        reveal(S, a.p, c.x, c.y, 2);
+        ev.push({ type: 'capture', city: c.id, x: c.x, y: c.y, fresh: true, o: a.p, how: old ? 'settle' : 'float' });
+        recomputeConnections(S, a.p, ev);
+        checkMosaics(S, c, ev);
+        break;
+      }
+      case 'pack': {
+        const c = S.cities[a.c];
+        unlink(S, c, ev);
+        pl.stars -= perk(S, a.p, 'nomad').cost;
+        dropCity(S, c);
+        const u = spawn(S, a.p, 'caravan', c.x, c.y, null, true);
+        u.city = { name: c.name, level: c.level, pop: c.pop, walls: c.walls, income: c.income, parks: c.parks, earned: c.earned || {} };
+        ev.push({ type: 'pack', unit: u.id, x: c.x, y: c.y, o: a.p });
+        recomputeConnections(S, a.p, ev);
+        break;
+      }
+      case 'copy': {
+        const from = S.players.find(q => q.techs[a.id] && T.hasMet(S, a.p, q.id));
+        pl.techs[a.id] = true; pl.copied = S.turn;
+        ev.push({ type: 'tech', id: a.id, p: a.p, from: from && from.id });
+        break;
+      }
       case 'train': {
         const c = S.cities[a.c];
         pl.stars -= T.unitDef(S, a.p, a.t).cost;
         const u = spawn(S, a.p, a.t, c.x, c.y, c.id, false);
+        if (T.mosaicEffect(S, c, 'veteran')) { u.vet = true; u.max += T.db.rules.vetHp; u.hp = u.max; }
         ev.push({ type: 'spawn', unit: u.id, x: u.x, y: u.y });
         break;
       }
@@ -990,6 +1314,8 @@
       case 'end': doEnd(S, a.p, ev); break;
       case 'resign': killPlayer(S, a.p, ev); if (!S.over && S.cur === a.p) doEnd(S, a.p, ev); break;
     }
+    // Out of the game: no city left, and none on the road either
+    for (const p of S.players) checkElimination(S, p.id, ev);
     checkTasks(S, a.p, ev);
     for (const p of S.players) p.score = T.score(S, p.id);
     checkVictory(S, ev);
@@ -1014,7 +1340,7 @@
     else u.left = node.left;
     // Embark or land
     let morph = null;
-    if (!d.naval && T.db.terrains[dest.t].water && dest.b === 'port' && !hasSkill(S, u, 'seaborne') && !dest.road) {
+    if (!d.naval && T.db.terrains[dest.t].water && dest.b === 'port' && !hasSkill(S, u, 'seaborne') && !dest.road && !T.frozen(S, dest)) {
       u.cargo = u.t; u.t = 'raft'; u.attacked = true; u.left = 0; morph = 'embark';
     } else if (d.naval && T.db.terrains[dest.t].land) {
       u.t = u.cargo || 'warrior'; u.cargo = null; u.attacked = true; u.left = 0; morph = 'land';
@@ -1022,7 +1348,12 @@
     // Multi-step movement: a unit that still has budget may move again only through "left"
     if (u.left > 0 && !u.attacked && !escaping) { /* the remaining budget is dropped: moves are one go */ }
     for (const [px, py] of path) reveal(S, u.o, px, py, visionOf(S, u));
-    ev.push({ type: 'move', u: u.id, path, o: u.o, t: type0, morph });
+    frost(S, u);
+    // A rival's jungle: whoever steps in is stuck for the rest of the turn
+    const host = dest.o && S.cities[dest.o] && S.cities[dest.o].o;
+    const caught = host !== null && host !== undefined && host !== u.o && (perk(S, host, 'snare') || []).includes(dest.t) && !hasSkill(S, u, 'pathfinder');
+    if (caught) { u.attacked = true; u.canEscape = false; }
+    ev.push({ type: 'move', u: u.id, path, o: u.o, t: type0, morph, tunnel: node.tunnel, caught });
   }
 
   function hit(S, u, v, dmg, ev) {
@@ -1030,12 +1361,20 @@
     ev.push({ type: 'damage', x: v.x, y: v.y, n: dmg });
     if (v.hp <= 0) {
       const killer = u;
-      if (killer) { killer.kills = (killer.kills || 0) + 1; S.players[killer.o].kills++; }
+      if (killer) { killer.kills = (killer.kills || 0) + 1; S.players[killer.o].kills++; loot(S, killer, v, ev); }
       ev.push({ type: 'death', x: v.x, y: v.y, t: v.t, o: v.o });
       removeUnit(S, v);
       return true;
     }
     return false;
+  }
+
+  // Some tribes are paid for winning
+  function loot(S, u, v, ev) {
+    const b = perk(S, u.o, 'bounty');
+    if (!b) return;
+    S.players[u.o].stars += b.kill;
+    ev.push({ type: 'loot', x: v.x, y: v.y, o: u.o, n: b.kill });
   }
 
   function doAttack(S, u, v, ev) {
@@ -1064,7 +1403,7 @@
       u.hp -= f.ret;
       ev.push({ type: 'damage', x: u.x, y: u.y, n: f.ret });
       if (u.hp <= 0) {
-        if (S.units[v.id]) { v.kills = (v.kills || 0) + 1; S.players[v.o].kills++; }
+        if (S.units[v.id]) { v.kills = (v.kills || 0) + 1; S.players[v.o].kills++; loot(S, v, u, ev); }
         ev.push({ type: 'death', x: u.x, y: u.y, t: u.t, o: u.o });
         removeUnit(S, u);
         return;
@@ -1079,9 +1418,10 @@
       reveal(S, u.o, tx, ty, visionOf(S, u));
       ev.push({ type: 'move', u: u.id, path: [[fx, fy], [tx, ty]], o: u.o, t: u.t });
       const dest = tile(S, tx, ty);
-      if (!d.naval && dest.b === 'port' && !dest.road) { u.cargo = u.t; u.t = 'raft'; }
+      if (!d.naval && dest.b === 'port' && !dest.road && !T.frozen(S, dest)) { u.cargo = u.t; u.t = 'raft'; }
       else if (d.naval && T.db.terrains[dest.t].land) { u.t = u.cargo || 'warrior'; u.cargo = null; }
       u.moved = true;
+      frost(S, u);
     }
     u.attacked = true;
     u.persist = canPersist;
@@ -1105,13 +1445,14 @@
       c.pending = [];
       for (const q of Object.values(S.units)) if (q.home === c.id && q.o === prev) q.home = null;
       ev.push({ type: 'capture', city: c.id, x: c.x, y: c.y, from: prev, o: u.o });
+      if (perk(S, u.o, 'bounty')) { pl.stars += perk(S, u.o, 'bounty').city; ev.push({ type: 'loot', x: c.x, y: c.y, o: u.o, n: perk(S, u.o, 'bounty').city }); }
       recomputeConnections(S, prev, ev);
-      checkElimination(S, prev, ev);
     }
     if (!u.home) u.home = c.id;
     u.moved = u.attacked = true;
     reveal(S, pl.id, c.x, c.y, 2);
     recomputeConnections(S, u.o, ev);
+    checkMosaics(S, c, ev);
   }
 
   function doRuin(S, u, ev) {
@@ -1140,8 +1481,22 @@
     ev.push({ type: 'ruin', x: u.x, y: u.y, text: reward, o: u.o });
   }
 
+  // Takes a building down, together with exactly the growth it gave
+  function raze(S, t, c, ev) {
+    const gone = t.b, lost = T.db.buildings[gone] || {};
+    const made = Object.values(T.db.actions).find(q => q.building === gone) || {};
+    t.b = null; t.age = 0;
+    const beside = neighbors(S, t.x, t.y).map(([a, b]) => tile(S, a, b));
+    if (c) addPop(S, c, -((made.pop || 0) + (lost.popAdj ? beside.filter(q => q.b === lost.popAdj).length : 0)), ev);
+    // Mills and forges next door lose what this building fed them
+    for (const q of beside) {
+      const qd = q.b && T.db.buildings[q.b];
+      if (qd && qd.popAdj === gone && c && S.cities[q.o] && S.cities[q.o].o === c.o) addPop(S, S.cities[q.o], -1, ev);
+    }
+  }
+
   function doAct(S, p, x, y, id, ev) {
-    const def = T.db.actions[id], t = tile(S, x, y), pl = S.players[p];
+    const def = T.actionDef(S, p, id), t = tile(S, x, y), pl = S.players[p];
     pl.stars -= def.cost || 0;
     const cid = t.o;
     const c = cid && S.cities[cid] && S.cities[cid].o === p ? S.cities[cid] : null;
@@ -1151,16 +1506,7 @@
     if ('building' in def) {
       if (def.building === null && t.b) {
         // Removing a building takes back the population it was worth
-        const gone = t.b, lost = T.db.buildings[gone] || {};
-        const made = Object.values(T.db.actions).find(q => q.building === gone) || {};
-        t.b = null; t.age = 0;
-        const beside = neighbors(S, x, y).map(([a, b]) => tile(S, a, b));
-        if (c) addPop(S, c, -((made.pop || 0) + (lost.popAdj ? beside.filter(q => q.b === lost.popAdj).length : 0)), ev);
-        // Mills and forges next door lose what this building fed them
-        for (const q of beside) {
-          const qd = q.b && T.db.buildings[q.b];
-          if (qd && qd.popAdj === gone && S.cities[q.o] && S.cities[q.o].o === p) addPop(S, S.cities[q.o], -1, ev);
-        }
+        raze(S, t, c, ev);
       } else if (def.building) {
         t.b = def.building; t.age = 0;
         const bd = T.db.buildings[def.building] || {};
@@ -1175,9 +1521,14 @@
       }
     }
     if (def.road) t.road = true;
-    if (def.pop && c) addPop(S, c, def.pop, ev);
+    // A harvest takes the resource and builds nothing. It is worth more in its season, and some tribes see it grow back.
+    const harvest = def.pop && !def.building && def.need && def.need.resource && def.resource === null;
+    const again = harvest && perk(S, p, 'regrow');
+    if (again && again.resource === def.need.resource) t.back = [again.resource, S.turn + again.turns];
+    if (def.pop && c) addPop(S, c, def.pop * (harvest ? seasonal(S, 'harvest') || 1 : 1), ev);
     ev.push({ type: 'act', id, x, y, p });
     recomputeConnections(S, p, ev);
+    checkMosaics(S, c, ev);
     if (def.unit) { const u = unitAt(S, x, y); if (u) { u.moved = u.attacked = true; } }
   }
 
@@ -1192,7 +1543,7 @@
     let n = S.cur, wraps = 0;
     do {
       n = (n + 1) % S.players.length;
-      if (n === 0) { wraps++; S.turn++; }
+      if (n === 0) { wraps++; S.turn++; newRound(S, ev); }
     } while (!S.players[n].alive && wraps < 2);
     S.cur = n;
     beginTurn(S, n, ev);
@@ -1205,6 +1556,7 @@
     for (const u of T.unitsOf(S, p)) {
       u.moved = false; u.attacked = false; u.persist = false; u.canEscape = false; u.left = 0; u.revealed = false;
       reveal(S, p, u.x, u.y, visionOf(S, u));
+      frost(S, u);
     }
     for (const t of S.tiles) {
       if (t.b && T.db.buildings[t.b] && T.db.buildings[t.b].temple && t.o && S.cities[t.o] && S.cities[t.o].o === p) t.age = (t.age || 0) + 1;
@@ -1214,7 +1566,15 @@
   function checkElimination(S, p, ev) {
     const pl = S.players[p];
     if (!pl.alive) return;
-    if (T.citiesOf(S, p).length === 0) killPlayer(S, p, ev);
+    if (T.citiesOf(S, p).length === 0 && !T.unitsOf(S, p).some(u => u.city)) killPlayer(S, p, ev);
+  }
+
+  // Takes a city off the map and leaves its land to whoever comes next
+  function dropCity(S, c) {
+    delete S.cities[c.id];
+    tile(S, c.x, c.y).city = null;
+    for (const q of S.tiles) if (q.o === c.id) q.o = null;
+    for (const u of Object.values(S.units)) if (u.home === c.id) u.home = null;
   }
 
   function killPlayer(S, p, ev) {
@@ -1222,12 +1582,8 @@
     if (!pl.alive) return;
     pl.alive = false;
     for (const u of T.unitsOf(S, p)) removeUnit(S, u);
-    for (const c of T.citiesOf(S, p)) {
-      const t = tile(S, c.x, c.y);
-      // Cities of a resigned player revert to free villages
-      delete S.cities[c.id]; t.city = null; t.village = true;
-      for (const q of S.tiles) if (q.o === c.id) q.o = null;
-    }
+    // Cities of a resigned player revert to free villages
+    for (const c of T.citiesOf(S, p)) { dropCity(S, c); tile(S, c.x, c.y).village = true; }
     ev.push({ type: 'eliminated', p });
   }
 

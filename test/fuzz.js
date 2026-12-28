@@ -18,7 +18,7 @@ function problems(S) {
     if (d.naval && db.terrains[t.t].land) out.push(`${w}: ship on land`);
     if (d.naval && !u.cargo) out.push(`${w}: ship without cargo`);
     if (!d.naval && u.cargo) out.push(`${w}: land unit with cargo`);
-    if (!d.naval && db.terrains[t.t].water && !t.road) out.push(`${w}: land unit in the water`);
+    if (!d.naval && db.terrains[t.t].water && !t.road && !T.frozen(S, t)) out.push(`${w}: land unit in the water`);
     if (u.home && (!S.cities[u.home])) out.push(`${w}: home city is gone`);
   }
   for (const t of S.tiles) {
@@ -35,11 +35,14 @@ function problems(S) {
     if (T.tile(S, c.x, c.y).city !== c.id || T.tile(S, c.x, c.y).o !== c.id) out.push(`${w}: tile does not match`);
     if (c.pop >= c.level + 1) out.push(`${w}: growth ${c.pop} at level ${c.level}`);
     if (!S.players[c.o].alive) out.push(`${w}: owner is out of the game`);
+    const cells = Object.values(c.mosaics || {}).flat();
+    if (new Set(cells).size !== cells.length) out.push(`${w}: a tile is in two mosaics`);
+    if (cells.some(i => S.tiles[i].o !== c.id)) out.push(`${w}: a mosaic reaches outside its land`);
     if (c.connected && !T.citiesOf(S, c.o).some(q => T.isCapitalOf(S, q))) out.push(`${w}: linked to a capital that is lost`);
   }
   for (const p of S.players) {
     if (!(p.stars >= 0)) out.push(`${p.name}: ${p.stars} stars`);
-    if (p.alive && !T.citiesOf(S, p.id).length) out.push(`${p.name}: alive without a city`);
+    if (p.alive && !T.citiesOf(S, p.id).length && !T.unitsOf(S, p.id).some(u => u.city)) out.push(`${p.name}: alive without a city`);
     if (T.citiesOf(S, p.id).filter(c => T.isCapitalOf(S, c)).length > 1) out.push(`${p.name}: two capitals`);
   }
   if (!S.over && !S.players[S.cur].alive) out.push('the turn belongs to a player who is out');
@@ -51,14 +54,16 @@ function options(S) {
   const p = S.cur, out = [];
   for (const c of T.citiesOf(S, p)) {
     if (c.pending.length) for (const o of T.rewardFor(c.pending[0]).options) out.push({ k: 'reward', c: c.id, id: o.id });
+    if (!T.packBlock(S, c)) out.push({ k: 'pack', c: c.id });
     for (const id of T.trainable(S, p)) if (!T.trainBlock(S, c, id)) out.push({ k: 'train', c: c.id, t: id });
   }
   for (const id of T.db.techIds) if (T.canResearch(S, p, id) && T.techCost(S, p, id) <= S.players[p].stars) out.push({ k: 'tech', id });
+  if (!T.copyWait(S, p)) for (const id of T.copyable(S, p)) out.push({ k: 'copy', id });
   for (const u of T.unitsOf(S, p)) {
     for (const n of Object.values(T.reach(S, u))) out.push({ k: 'move', u: u.id, x: n.x, y: n.y });
     for (const v of T.targets(S, u)) for (let i = 0; i < 4; i++) out.push({ k: 'attack', u: u.id, v: v.id });
     if (T.canCapture(S, u)) for (let i = 0; i < 12; i++) out.push({ k: 'capture', u: u.id });
-    for (const a of [{ k: 'ruin' }, { k: 'recover' }, { k: 'healothers' }, { k: 'promote' }, { k: 'disband' }, ...(T.unitDef(S, p, u.t).upgrades || []).map(q => ({ k: 'upgrade', to: q.to }))]) {
+    for (const a of [{ k: 'ruin' }, { k: 'pillage' }, { k: 'found' }, { k: 'recover' }, { k: 'healothers' }, { k: 'promote' }, { k: 'disband' }, ...(T.unitDef(S, p, u.t).upgrades || []).map(q => ({ k: 'upgrade', to: q.to }))]) {
       const b = { ...a, u: u.id, p };
       if (!(a.k === 'disband' && T.rnd({ rng: S.rng + out.length }) > 0.1) && !T.check(S, b)) out.push(b);
     }
@@ -93,7 +98,7 @@ for (let g = 0; g < GAMES; g++) {
     let r;
     try { r = T.apply(S, a); } catch (e) { note(`crash on ${a.k}: ${e.message}`, `seed ${seed} step ${k}`); break; }
     if (!r.ok) { note(`offered but refused: ${a.k} ${a.id || ''}: ${r.err}`, `seed ${seed} step ${k}`); T.apply(S, { k: 'end', p: S.cur }); }
-    actions++; used[a.k + (a.id && a.k !== 'tech' ? ':' + a.id : '')] = (used[a.k + (a.id && a.k !== 'tech' ? ':' + a.id : '')] || 0) + 1;
+    actions++; used[a.k + (a.id && a.k !== 'tech' && a.k !== 'copy' ? ':' + a.id : '')] = (used[a.k + (a.id && a.k !== 'tech' && a.k !== 'copy' ? ':' + a.id : '')] || 0) + 1;
     if (S.cur !== cur) { inTurn = 0; memo = {}; } else inTurn++;
     const bad = problems(S);
     if (bad.length) { bad.forEach(m => note(`after ${a.k} ${a.id || ''}: ${m}`, `seed ${seed} step ${k}`)); break; }
@@ -107,7 +112,7 @@ for (let g = 0; g < GAMES; g++) {
 console.log(`${GAMES} games, ${actions} actions, ${overs} finished, ${Object.keys(used).length} kinds of action`);
 const list = Object.entries(found).sort((a, b) => b[1].n - a[1].n);
 for (const [, f] of list) console.log(`PROBLEM x${f.n}: ${f.first}   (${f.at})`);
-const all = [...Object.keys(T.db.actions).map(q => 'act:' + q), 'move', 'attack', 'capture', 'ruin', 'recover', 'healothers', 'promote', 'disband', 'upgrade', 'train', 'reward:guildhall'].filter(q => !used[q]);
+const all = [...Object.keys(T.db.actions).map(q => 'act:' + q), 'move', 'attack', 'capture', 'ruin', 'recover', 'healothers', 'promote', 'disband', 'upgrade', 'train', 'pillage', 'found', 'pack', 'copy'].filter(q => !used[q]);
 if (all.length) console.log('never tried:', all.join(', '));
 console.log(list.length ? 'FAILED' : 'OK');
 process.exit(list.length ? 1 : 0);
