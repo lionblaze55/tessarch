@@ -74,7 +74,11 @@ const out = process.argv[2] || require('path').join(__dirname, '../dist/test-sho
     const S = T.Game.S, c = T.citiesOf(S, 0)[0]; S.players[0].techs.farming = true;
     const [a, b2] = [T.tile(S, c.x - 1, c.y - 1), T.tile(S, c.x, c.y - 1)];
     for (const t of [a, b2]) { t.t = 'field'; t.r = null; t.b = null; t.o = c.id; if (t.u) { delete S.units[t.u]; t.u = null; } }
-    a.b = 'farm'; b2.r = 'crop'; T.UI.onTap(b2.x, b2.y);
+    for (const t of [a, b2]) { t.ruin = t.village = false; delete t.back; }
+    a.b = 'farm'; b2.r = 'crop';
+    // The fruit gathered above may have been on this very tile. Tapping a selected tile lets go of it, so tap again.
+    T.UI.onTap(b2.x, b2.y);
+    if (!T.UI.selection()) T.UI.onTap(b2.x, b2.y);
   });
   const farm = q.locator('.chip', { hasText: 'Build farm' });
   log.push(['the last piece is pointed out', (await farm.innerText()).includes('Completes Granary')]);
