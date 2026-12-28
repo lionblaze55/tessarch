@@ -25,7 +25,7 @@ If you know the game already, tap **New game** instead and it won't be offered a
 ## Your first game
 
 1. Tap **New game**. Pick a tribe; [Solmere](Tribes.md) is a good first choice. Leave the rest as it is and tap **Start**.
-2. Tap the fruit next to your city, then **Gather fruit**. That costs tesserae, the coloured stones at the top, and adds population.
+2. Tap the fruit next to your city, then **Gather fruit**. That costs tesserae, the gold stones at the top, and adds population.
 3. Tap your warrior, then one of the white markers to move. Head for the nearest village: a small grey settlement.
 4. Tap **End turn**. You earn tesserae at the start of every turn.
 5. When your warrior stands on a village, tap it again next turn and choose **Claim**. That is your second city.

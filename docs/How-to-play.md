@@ -2,7 +2,7 @@
 
 ## Your turn
 
-Each turn your cities earn tesserae, the small coloured stones at the top of the screen. Spend them on technology,
+Each turn your cities earn tesserae, the gold stones at the top of the screen. Spend them on technology,
 buildings and units, then tap **End turn**. Every unit may move once and attack once a turn.
 
 ## The map
@@ -12,7 +12,7 @@ buildings and units, then tap **End turn**. Every unit may move once and attack 
   you can expect.
 - Tap a tile to see what you can do there. Tap it a second time to look at the tile under a unit.
 - Tap your city to train units.
-- Blank stone tiles are land you haven't seen yet. They flip over as you explore.
+- Clouds cover everything you haven't seen yet.
 
 ## Tesserae
 

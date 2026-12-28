@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.1
+
+- The map looks the way it did before 2.0 again: smooth low-poly land and water, with clouds over what you haven't
+  explored. The small-stone ground and the blank slabs are gone.
+- Seasons colour the map lightly now. Trees turn in autumn and get some snow in winter, frozen water is pale ice, and
+  each tribe's land keeps its own colours.
+- Finished mosaics have one thin gold line, and the currency has a simpler gold icon.
+
 ## 2.0.0
 
 The biggest update so far. Online games need everyone on 2.0, and the room now says so when versions differ.

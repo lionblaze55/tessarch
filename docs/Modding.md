@@ -614,7 +614,7 @@ Images go in `textures` (in a mod or a texture pack) under a texture key. The mo
 | `building.<id>.<tribe>`, then `building.<id>` | A building. |
 | `unit.<id>.<tribe>`, then `unit.<id>` | A unit. |
 | `city.<level>.<tribe>`, `city.<tribe>`, `city.<level>`, `city` | A city, levels 1–8. |
-| `village.<tribe>`, `village`, `ruin`, `cloud`, `ice` | Villages, ruins, the stone over land nobody has seen, and frozen water. |
+| `village.<tribe>`, `village`, `ruin`, `cloud`, `ice` | Villages, ruins, the clouds over land nobody has seen, and frozen water. |
 | `portrait.<tribe>` | The tribe picture in menus. |
 
 The **Texture packs** screen exports a template listing every key for the installed content.
@@ -631,7 +631,7 @@ Draw images with a transparent background, viewed from above at the same angle a
 
 ### Palette
 
-A texture pack's `palette` recolours shared things with hex colours: `shallow`, `ocean`, `ice`, `cloud` and `cloudShade` (the stone over unseen land), `bg` (behind the map), `road`, `neutral` and `neutralDark` (villages).
+A texture pack's `palette` recolours shared things with hex colours: `shallow`, `ocean`, `ice`, `cloud` and `cloudShade` (clouds over unseen land), `bg` (behind the map), `road`, `neutral` and `neutralDark` (villages).
 
 ## Validation and testing
 

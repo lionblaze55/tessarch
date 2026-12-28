@@ -6,7 +6,7 @@
   const HW = 48, HH = 28, TH = 10;
   A.HW = HW; A.HH = HH; A.TH = TH;
 
-  A.palette = { shallow: '#63c7cf', ocean: '#2a83ad', cloud: '#d9d4c3', cloudShade: '#a59f8c', ice: '#d8eef6', bg: '#0f2f3f', road: '#c9ae7c', neutral: '#b9a98d', neutralDark: '#5e5344' };
+  A.palette = { shallow: '#63c7cf', ocean: '#2a83ad', cloud: '#e4eef2', cloudShade: '#c3d5de', ice: '#cdebf4', bg: '#123a4d', road: '#c9ae7c', neutral: '#b9a98d', neutralDark: '#5e5344' };
   const BASE_PALETTE = { ...A.palette };
   A.overrides = {};   // key -> { img, scale, ax, ay }
   const cache = new Map();
@@ -29,17 +29,13 @@
     const p = hex(a), q = hex(b);
     return `rgb(${p.map((v, i) => Math.round(v + (q[i] - v) * k)).join(',')})`;
   }
-  // Same numbers every time, so a tile always looks the same
-  const speck = (a, b, c) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v); };
-
   // ---------- Seasons ----------
-  // The land changes colour with the season. Render sets this before each frame.
+  // The season shows mostly in the trees, with a light touch on the ground, so each homeland keeps its own
+  // colours. Spring and summer are the plain ones. Render sets this before each frame.
   A.season = null;
   const SEASON_TINT = {
-    spring: { ground: ['#8fd05a', 0.2], forest: ['#f2a7c3', 0.16], accent: '#f6b6cf' },
-    summer: { accent: '#ffe27a' },
-    autumn: { ground: ['#d99a3a', 0.34], forest: ['#d9581f', 0.62], accent: '#c9482a' },
-    winter: { ground: ['#f3f8fb', 0.68], forest: ['#e6f0f4', 0.42], mountain: ['#ffffff', 0.35], accent: '#ffffff' },
+    autumn: { ground: ['#d9a04a', 0.12], forest: ['#d9702a', 0.55] },
+    winter: { ground: ['#f3f8fb', 0.3], forest: ['#f2f8fb', 0.34] },
   };
   const tints = new Map();
   function climate(tribe) {
@@ -48,7 +44,7 @@
     const k = tribe.color + A.season + cl.ground;
     let out = tints.get(k);
     if (!out) {
-      out = { ...cl, accent: q.accent };
+      out = { ...cl };
       for (const key of ['ground', 'forest', 'mountain']) if (q[key] && cl[key]) out[key] = mix(cl[key], q[key][0], q[key][1]);
       tints.set(k, out);
     }
@@ -97,52 +93,48 @@
   }
   A.poly = poly; A.box = box; A.gem = gem;
 
+  function jitter(v, i) { return ((v * 7 + i * 13) % 9 - 4); }
+
   // ---------- Terrain ----------
-  /* The top of a tile is a small mosaic: rows of stones set in grout, none quite like the next.
-     opts: th (thickness of the slab), accent (the odd stone in another colour), pick(i, j) for a
-     change in lightness, grout, rows. */
-  function stones(g, col, v, opts) {
-    const n = opts.rows || 5, at = (u, w) => [(u - w) * HW, (u + w - 1) * HH];
-    poly(g, opts.grout || shade(col, -0.24), -HW, 0, 0, -HH, HW, 0, 0, HH);
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      const q = speck(i + 1, j + 3, v + 1);
-      const light = (q - 0.5) * 0.2 + (i < n / 2 ? 0.03 : -0.03) + (j > n / 2 ? 0.03 : -0.02) + (opts.pick ? opts.pick(i, j) : 0);
-      const c = opts.accent && speck(j, i, v + 9) > 0.93 ? shade(opts.accent, (q - 0.5) * 0.2) : shade(col, light);
-      // Edges wander a little, as if laid by hand
-      const e = k => 0.055 + speck(i * 5 + k, j * 7, v) * 0.07;
-      poly(g, c, ...at((i + e(1)) / n, (j + e(2)) / n), ...at((i + 1 - e(3)) / n, (j + e(4)) / n), ...at((i + 1 - e(5)) / n, (j + 1 - e(6)) / n), ...at((i + e(7)) / n, (j + 1 - e(8)) / n));
-    }
-  }
   function ground(g, col, v, opts) {
     opts = opts || {};
     const th = opts.th === undefined ? TH : opts.th;
+    const cx = jitter(v, 1) * 1.6, cy = jitter(v, 2) * 0.8;
     if (th) {
       poly(g, shade(col, -0.32), -HW, 0, 0, HH, 0, HH + th, -HW, th);
       poly(g, shade(col, -0.48), HW, 0, 0, HH, 0, HH + th, HW, th);
     }
-    stones(g, col, v, opts);
+    poly(g, shade(col, 0.07), -HW, 0, 0, -HH, cx, cy);
+    poly(g, shade(col, -0.02), 0, -HH, HW, 0, cx, cy);
+    poly(g, shade(col, -0.09), HW, 0, 0, HH, cx, cy);
+    poly(g, shade(col, 0.01), 0, HH, -HW, 0, cx, cy);
   }
 
-  // Water glitters stone by stone: each frame lights up a few others
   function water(g, col, v, frame, deep) {
-    ground(g, col, v, { th: 0, grout: shade(col, deep ? -0.16 : -0.12), pick: (i, j) => ((i * 3 + j * 5 + v * 2 + frame * 4) % 11 === 0 ? (deep ? 0.2 : 0.38) : 0) });
-  }
-  function ice(g, v) {
-    const c = A.palette.ice;
-    ground(g, c, v, { th: 3, rows: 4, grout: shade(c, 0.55) });
-    g.strokeStyle = 'rgba(90,150,180,.55)'; g.lineWidth = 1.2;
-    const [a, b] = [speck(v, 1, 2) * 20 - 10, speck(v, 5, 2) * 10 - 5];
-    g.beginPath(); g.moveTo(a - 20, b - 5); g.lineTo(a - 5, b); g.lineTo(a + 4, b - 8); g.moveTo(a - 5, b); g.lineTo(a + 6, b + 9); g.lineTo(a + 20, b + 8); g.stroke();
-  }
-  function flood(g, v) {
-    const n = 5, at = (u, w) => [(u - w) * HW, (u + w - 1) * HH];
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      const q = speck(i + 2, j + 8, v + 4);
-      if (q < 0.42) continue;
-      g.globalAlpha = 0.78;
-      poly(g, shade(A.palette.shallow, (q - 0.7) * 0.5), ...at((i + 0.08) / n, (j + 0.08) / n), ...at((i + 0.92) / n, (j + 0.08) / n), ...at((i + 0.92) / n, (j + 0.92) / n), ...at((i + 0.08) / n, (j + 0.92) / n));
-    }
+    ground(g, col, v, { th: 0 });
+    g.globalAlpha = deep ? 0.18 : 0.3;
+    const glints = [[-20, -4], [10, -12], [14, 9], [-8, 12]];
+    const [gx, gy] = glints[(v + frame) % 4];
+    poly(g, '#ffffff', gx - 9, gy, gx, gy - 1.6, gx + 9, gy, gx, gy + 1.6);
+    const [hx, hy] = glints[(v + frame + 2) % 4];
+    poly(g, '#ffffff', hx - 6, hy, hx, hy - 1.2, hx + 6, hy, hx, hy + 1.2);
     g.globalAlpha = 1;
+  }
+
+  // Frozen shallows: the same facets as the water, pale, with a few cracks
+  function ice(g, v) {
+    ground(g, A.palette.ice, v, { th: 0 });
+    const [a, b] = [jitter(v, 3) * 2, jitter(v, 4)];
+    g.strokeStyle = 'rgba(120,175,200,.6)'; g.lineWidth = 1.3; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(a - 22, b - 3); g.lineTo(a - 6, b + 1); g.lineTo(a + 5, b - 7); g.moveTo(a - 6, b + 1); g.lineTo(a + 6, b + 9); g.stroke();
+  }
+  // Spring floods: a couple of shallow puddles, so the field underneath still reads as a field
+  function flood(g, v) {
+    const c = A.palette.shallow;
+    for (const [x, y, w] of [[-15 + jitter(v, 1), -3, 17], [14, 6 + jitter(v, 2) * 0.6, 15]]) {
+      poly(g, c, x - w, y, x - w * 0.4, y - w * 0.36, x + w * 0.5, y - w * 0.32, x + w, y + 1, x + w * 0.35, y + w * 0.38, x - w * 0.5, y + w * 0.34);
+      poly(g, shade(c, 0.3), x - w * 0.5, y - 1, x + w * 0.1, y - w * 0.2, x + w * 0.5, y - 1, x, y + 1.5);
+    }
   }
 
   function tree(g, x, y, s, style, cl) {
@@ -422,11 +414,11 @@
     poly(g, col, ...p);
   }
   A.star = star;
-  // The currency, drawn on the map: four stones in a square
+  // The currency, drawn on the map: one cut gold stone
   A.tessera = function (g, x, y, r) {
-    poly(g, '#0a2230', x - r, y, x, y - r, x + r, y, x, y + r);
-    const q = r * 0.5, w = r * 0.37;
-    for (const [a, b, c] of [[0, -q, '#ff7a5c'], [q, 0, '#ffc83d'], [0, q, '#3fc1ad'], [-q, 0, '#f6ecd0']]) poly(g, c, x + a - w, y + b, x + a, y + b - w, x + a + w, y + b, x + a, y + b + w);
+    poly(g, '#7a4d00', x - r, y, x, y - r, x + r, y, x, y + r);
+    const q = r * 0.84;
+    for (const [c, a, b] of [['#ffe28a', -q, -q], ['#ffc83d', q, -q], ['#e09a1c', q, q], ['#f5b52e', -q, q]]) poly(g, c, x + a, y, x, y + b, x, y);
   };
 
   // ---------- Houses and cities ----------
@@ -514,24 +506,17 @@
     poly(g, '#efe7d0', -20, -14, -8, -10, -20, -6);
   }
 
-  // The part of the map nobody has seen: a blank stone slab with a faint drawing scratched into it
-  function slab(g, v) {
+  function cloud(g, v, x, y) {
     const c = A.palette.cloud, d = A.palette.cloudShade;
-    poly(g, d, -HW - 1, 0, 0, HH + 1, 0, HH + 11, -HW - 1, 10);
-    poly(g, shade(d, -0.2), HW + 1, 0, 0, HH + 1, 0, HH + 11, HW + 1, 10);
-    poly(g, shade(d, 0.12), -HW - 1, 0, 0, -HH - 1, HW + 1, 0, 0, HH + 1);
-    poly(g, shade(c, (v % 3 - 1) * 0.045), -HW + 4, 0, 0, -HH + 2.4, HW - 4, 0, 0, HH - 2.4);
-    poly(g, shade(c, 0.24), -HW + 4, 0, 0, -HH + 2.4, HW - 4, 0, HW - 8, 0, 0, -HH + 4.8, -HW + 8, 0);
-    g.strokeStyle = shade(d, 0.02); g.globalAlpha = 0.6; g.lineWidth = 1.5; g.lineJoin = 'round';
-    const iso = (list, close) => { g.beginPath(); list.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo']((a - b) * 24, (a + b) * 14)); if (close) g.closePath(); g.stroke(); };
-    const ring = q => Array.from({ length: 16 }, (_, i) => [Math.cos(i / 8 * Math.PI) * q, Math.sin(i / 8 * Math.PI) * q]);
-    switch (v % 4) {
-      case 0: iso(ring(0.62), true); iso(ring(0.3), true); break;
-      case 1: iso([[-0.55, -0.55], [0.55, -0.55], [0.55, 0.55], [-0.55, 0.55]], true); iso([[0, -0.55], [0.55, 0], [0, 0.55], [-0.55, 0]], true); break;
-      case 2: for (const o of [-0.35, 0, 0.35]) iso([[-0.6, o], [-0.3, o - 0.14], [0, o], [0.3, o - 0.14], [0.6, o]]); break;
-      default: for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4, x = Math.cos(a) * 0.62, y = Math.sin(a) * 0.62; iso([[-x, -y], [x, y]]); } iso(ring(0.18), true);
+    poly(g, d, -HW - 1, 1, 0, HH + 1, 0, HH + 11, -HW - 1, 11);
+    poly(g, shade(d, -0.08), HW + 1, 1, 0, HH + 1, 0, HH + 11, HW + 1, 11);
+    poly(g, c, -HW - 1, 0, 0, -HH - 1, HW + 1, 0, 0, HH + 1);
+    const puffs = [[-16, -2, 16], [12, -8, 15], [8, 9, 14], [-6, 12, 10], [24, 2, 11], [-26, 6, 10]];
+    for (let i = 0; i < 4; i++) {
+      const [a, b, r] = puffs[(v + i * 2) % puffs.length];
+      poly(g, shade(c, 0.5), a - r, b + 3, a - r * 0.5, b - r * 0.45, a + r * 0.3, b - r * 0.5, a + r, b + 1, a + r * 0.2, b + r * 0.4, a - r * 0.5, b + r * 0.4);
+      poly(g, shade(d, 0.25), a - r * 0.3, b + r * 0.4, a + r, b + 1, a + r * 0.5, b + r * 0.55);
     }
-    g.globalAlpha = 1;
   }
 
   // ---------- Units ----------
@@ -769,14 +754,14 @@
     const key = `t.${id}.${tribeId}.${v}.${A.season || ''}`;
     if (base) {
       const c0 = id === 'forest' ? shade(cl.ground || '#a9b76a', -0.1) : id === 'mountain' ? shade(cl.mountain || '#888', 0.16) : (def.color || cl.ground || '#a9b76a');
-      return sprite(key + '.base', [-50, -30, 50, 42], g => ground(g, c0, v, { accent: cl.accent }));
+      return sprite(key + '.base', [-50, -30, 50, 42], g => ground(g, c0, v));
     }
     if (id === 'forest') return sprite(key, [-52, -60, 52, 42], g => forest(g, cl, (tribe.art || {}).tree || 'round', v));
     if (id === 'mountain') return sprite(key, [-52, -70, 52, 42], g => mountain(g, cl, v));
-    return sprite(key + '.base', [-50, -30, 50, 42], g => ground(g, def.color || cl.ground || '#a9b76a', v, { accent: cl.accent }));
+    return sprite(key + '.base', [-50, -30, 50, 42], g => ground(g, def.color || cl.ground || '#a9b76a', v));
   };
 
-  A.ice = v => { const o = override(['ice']); return o ? fromImage(o) : sprite('ice' + v, [-50, -30, 50, 34], g => ice(g, v)); };
+  A.ice = v => { const o = override(['ice']); return o ? fromImage(o) : sprite('ice' + v, [-50, -30, 50, 30], g => ice(g, v)); };
   A.flood = v => sprite('flood' + v, [-50, -30, 50, 30], g => flood(g, v));
   A.raftwork = () => sprite('raftwork', [-50, -30, 50, 36], g => { // what a floating city stands on
     for (let i = -4; i <= 4; i++) { const a = i / 9, w = i % 2 ? '#9b7a48' : '#b08f58'; poly(g, w, (a - 0.5) * HW + 2, (a + 0.5) * HH - 4, (a + 0.5) * HW, (a - 0.5) * HH, (a + 0.6) * HW, (a - 0.4) * HH, (a - 0.4) * HW + 2, (a + 0.6) * HH - 4); }
@@ -819,7 +804,7 @@
     const big = (((T.db.units[type] || {}).art || {}).scale || 1);
     return sprite(`u.${type}.${tribeId}`, [-46 * big, -78 * big, 46 * big, 18], g => drawUnit(g, type, tribe));
   };
-  A.cloud = (v) => { const o = override(['cloud']); return o ? fromImage(o) : sprite('cl' + v, [-52, -34, 52, 44], g => slab(g, v)); };
+  A.cloud = (v) => { const o = override(['cloud']); return o ? fromImage(o) : sprite('cl' + v, [-52, -34, 52, 44], g => cloud(g, v)); };
   // Drawn at a size for menus: a tribe badge as a data URL.
   A.portrait = function (tribeId, px) {
     const tribe = T.db.tribes[tribeId];

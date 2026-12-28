@@ -11,7 +11,7 @@
       play: [
         inGame ? null : btn('Play the tutorial', () => T.Tutorial.start(), 'gold'),
         h('h3', {}, 'Your turn'),
-        h('p', {}, 'Each turn your cities earn tesserae, the coloured stones at the top of the screen. Spend them on technology, buildings and units, then tap End turn. Every unit may move and attack once a turn.'),
+        h('p', {}, 'Each turn your cities earn tesserae, the gold stones at the top of the screen. Spend them on technology, buildings and units, then tap End turn. Every unit may move and attack once a turn.'),
         h('h3', {}, 'Using the map'),
         h('ul', {}, h('li', {}, 'Drag to move around. Pinch or use the wheel to zoom.'), h('li', {}, 'Tap a unit to see where it can go. White diamonds are moves, red outlines are attacks, with the expected damage shown.'), h('li', {}, 'Tap a tile to see what you can build. Tap a second time to look under a unit.'), h('li', {}, 'Tap your city to train units.')),
         h('h3', {}, 'Growing cities'),
@@ -109,7 +109,7 @@
         h('p', {}, 'A key with a tribe name, such as terrain.forest.brannoch, wins over the general terrain.forest. Export the template to get every key.'),
         h('ul', {}, ['terrain.<id>', 'terrain.<id>.<tribe>', 'resource.<id>', 'building.<id>', 'unit.<id>', 'unit.<id>.<tribe>', 'city.<level>', 'city.<tribe>', 'portrait.<tribe>', 'village', 'ruin', 'cloud', 'ice'].map(k => h('li', {}, h('code', {}, k)))),
         h('h3', {}, 'Palette names'),
-        h('p', {}, 'shallow, ocean, ice, cloud, cloudShade, bg, road, neutral and neutralDark. "cloud" is the stone over land nobody has seen.'),
+        h('p', {}, 'shallow, ocean, ice, cloud, cloudShade, bg, road, neutral and neutralDark. "cloud" covers land nobody has seen.'),
       ],
       multi: [
         h('h3', {}, 'Room code, over the internet'),

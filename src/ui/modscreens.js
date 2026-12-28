@@ -63,7 +63,7 @@
         btn('File', () => { const c = { ...p }; delete c.enabled; saveFile(p.id + '.json', JSON.stringify(c, null, 1)); }, 'small'),
         btn('Delete', () => confirmBox(`Delete ${p.name}?`, 'You can install it again from its file.', 'Delete', async () => { M.packs.splice(i, 1); await M.persist(); again(); }, true), 'small danger')));
     const pal = { shallow: A.palette.shallow, ocean: A.palette.ocean, cloud: A.palette.cloud, bg: A.palette.bg, road: A.palette.road };
-    const labels = { shallow: 'Shallow water', ocean: 'Ocean', cloud: 'Unseen land', bg: 'Background', road: 'Roads' };
+    const labels = { shallow: 'Shallow water', ocean: 'Ocean', cloud: 'Clouds', bg: 'Background', road: 'Roads' };
     const body = h('div.stack', {},
       box,
       h('p', {}, 'Packs change how the game looks without changing its rules, so players on the same game can each use their own.'),

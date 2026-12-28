@@ -32,8 +32,8 @@
     back: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 3l3 3-4 4h12v4H10l4 4-3 3-9-9z"/></svg>',
   };
   const iconBtn = (name, click, label) => h('button.iconbtn', { type: 'button', click, html: ICON[name], 'aria-label': label, title: label });
-  // The currency: four small stones set in a square. `price` puts it in front of an amount.
-  const tess = () => h('span.tess', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 20 20"><path d="M10 0L20 10 10 20 0 10z" fill="#0a2230"/><path d="M10 2l3.6 3.6L10 9.2 6.4 5.600z" fill="#ff7a5c"/><path d="M14.400 6.400L18 10l-3.600 3.600L10.800 10z" fill="#ffc83d"/><path d="M10 10.800l3.600 3.600L10 18l-3.600-3.600z" fill="#3fc1ad"/><path d="M5.600 6.400L9.200 10l-3.600 3.600L2 10z" fill="#f6ecd0"/></svg>' });
+  // The currency: one cut gold stone. `price` puts it in front of an amount.
+  const tess = () => h('span.tess', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 20 20"><path d="M10 0.500L19.500 10 10 19.500 0.500 10z" fill="#7a4d00"/><path d="M2.200 10L10 2.200V10z" fill="#ffe28a"/><path d="M10 2.200L17.800 10H10z" fill="#ffc83d"/><path d="M17.800 10L10 17.800V10z" fill="#e09a1c"/><path d="M10 17.800L2.200 10H10z" fill="#f5b52e"/></svg>' });
   const price = n => [tess(), ' ' + n];
   const SEASON = {
     spring: '<svg viewBox="0 0 24 24"><g fill="#f6a9c8"><circle cx="12" cy="6.500" r="4.200"/><circle cx="17.500" cy="10.500" r="4.200"/><circle cx="15.400" cy="17" r="4.200"/><circle cx="8.600" cy="17" r="4.200"/><circle cx="6.500" cy="10.500" r="4.200"/></g><circle cx="12" cy="12.300" r="3" fill="#ffc83d"/></svg>',

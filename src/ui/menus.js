@@ -10,7 +10,7 @@
     const players = [];
     const n = Math.min(ids.length, 8);
     for (let i = 0; i < n; i++) players.push({ tribe: ids[i], kind: 'ai' });
-    const S = T.newGame({ size: 16, map: 'lakeland', seed: 20261104, players });
+    const S = T.newGame({ size: 16, map: 'lakeland', seed: 20261104, players, seasons: false });
     for (const p of S.players) p.explored.fill(1);
     // Grow the display cities so the title map shows what the game becomes
     Object.values(S.cities).forEach((c, i) => { c.level = 1 + (i % 4); if (i % 3 === 0) c.walls = true; c.pop = i % 2; });

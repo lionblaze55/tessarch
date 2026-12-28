@@ -1,7 +1,7 @@
 # Tessarch
 
-A turn-based 4X strategy game for Android and the browser. Start with one city on a map of stone tiles that
-flip over as you explore, then grow, research and outlast the other tribes. A game takes about half an hour, against the computer or with friends.
+A turn-based 4X strategy game for Android and the browser. Start with one city on a small low-poly map, then
+explore, grow, research and outlast the other tribes. A game takes about half an hour, against the computer or with friends.
 
 **[Play in the browser](https://lionblaze55.github.io/tessarch/play/)** ·
 **[Download](https://lionblaze55.github.io/tessarch/download.html)** ·

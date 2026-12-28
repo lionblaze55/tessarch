@@ -116,8 +116,8 @@
         const c = cities(S)[0], gather = T.db.actions[fruitAction()];
         const fruit = S.tiles.find(t => t.r === 'fruit' && t.o === c.id);
         if (!fruit) return endTurn('Tap End turn to collect more tesserae.');
-        if (S.players[ME].stars < gather.cost) return endTurn('Gathering costs tesserae, the coloured stones at the top left, and you have run out. Tap End turn to collect more.');
-        if (selectedTile(fruit)) return { text: `Tap ${gather.name}. It costs ${gather.cost} tesserae, the coloured stones you spend, and adds ${gather.pop} to the city's growth.`, el: chipNamed(gather.name) };
+        if (S.players[ME].stars < gather.cost) return endTurn('Gathering costs tesserae, the gold stones at the top left, and you have run out. Tap End turn to collect more.');
+        if (selectedTile(fruit)) return { text: `Tap ${gather.name}. It costs ${gather.cost} tesserae, the gold stones at the top, and adds ${gather.pop} to the city's growth.`, el: chipNamed(gather.name) };
         return { text: c.pop ? 'One more and the city gains a level. Tap the other fruit.' : 'Now make the city grow. The gold line is your border. Tap the wild fruit inside it.', tile: fruit };
       },
     },

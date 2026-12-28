@@ -267,17 +267,13 @@
     const frame = R.reduce ? 0 : Math.floor(now / 650) % 4;
     const n = S.size, tiles = S.tiles;
     const isExplored = i => !expl || expl[i];
-    // Slabs turn over where new land is discovered, the closest first
+    // Clouds puff away from newly explored tiles
     if (expl) {
       if (prevS !== S || prevViewer !== R.viewer || !prevExpl || prevExpl.length !== expl.length) {
         prevExpl = Uint8Array.from(expl); prevS = S; prevViewer = R.viewer; cloudFx = {};
       } else {
         let first = -1;
-        for (let i = 0; i < expl.length; i++) if (expl[i] && !prevExpl[i]) {
-          prevExpl[i] = 1;
-          if (first < 0) first = i;
-          if (!R.reduce) cloudFx[i] = now + Math.min(420, Math.max(Math.abs(i % n - first % n), Math.abs(Math.floor(i / n) - Math.floor(first / n))) * 70);
-        }
+        for (let i = 0; i < expl.length; i++) if (expl[i] && !prevExpl[i]) { prevExpl[i] = 1; if (!R.reduce) cloudFx[i] = now; if (first < 0) first = i; }
         if (first >= 0 && T.Feel) T.Feel.sfx('reveal', T.Feel.at(first % n, Math.floor(first / n)));
       }
     }
@@ -296,7 +292,6 @@
         const x = s - y, i = y * n + x, t = tiles[i];
         const [sx, sy] = toScreen(x, y);
         if (!vis(sx, sy) || !isExplored(i) || !T.db.terrains[t.t] || !T.db.terrains[t.t].water) continue;
-        if (cloudFx[i] !== undefined && now < cloudFx[i] + 190) continue; // still under its slab
         A.draw(g, T.frozen(S, t) ? A.ice(t.v || 0) : A.terrain(t, T.climateOf(S, t), frame), sx, sy + 6);
       }
     }
@@ -327,17 +322,12 @@
         const [sx, sy] = toScreen(x, y);
         if (!vis(sx, sy)) continue;
         if (!isExplored(i)) { A.draw(g, A.cloud(t.v), sx, sy); continue; }
+        drawTileObjects(t, x, y, sx, sy, now, i);
         const cf = cloudFx[i];
-        if (cf === undefined) { drawTileObjects(t, x, y, sx, sy, now, i); continue; }
-        // The slab stands up on its edge and is gone; what was under it grows into view
-        const k = (now - cf) / 380;
-        if (k < 0.5) drawScaled(A.cloud(t.v), sx, sy - Math.max(0, k) * 30, Math.max(0.02, Math.cos(Math.max(0, k) * Math.PI)), 1, 1);
-        else {
-          const e = clamp01((k - 0.5) * 2);
-          g.save(); g.translate(sx, sy); g.scale(0.4 + 0.6 * easeOut(e), 0.4 + 0.6 * easeOut(e)); g.translate(-sx, -sy);
-          drawTileObjects(t, x, y, sx, sy, now, i);
-          g.restore();
+        if (cf !== undefined) {
+          const k = (now - cf) / 750;
           if (k >= 1) delete cloudFx[i];
+          else { const e = easeOut(k); drawScaled(A.cloud(t.v), sx, sy - e * 26, 1 + e * 0.35, 1 + e * 0.35, Math.pow(1 - k, 1.6)); }
         }
       }
     }
@@ -567,10 +557,8 @@
         if (!vis(sx, y0)) continue;
         const sy = T.db.terrains[t.t] && T.db.terrains[t.t].water ? y0 + 6 : y0;
         g.lineJoin = 'round';
-        g.strokeStyle = m.color || '#ffc83d'; g.lineWidth = 6; diamond(sx, sy, 0.86); g.stroke();
-        g.strokeStyle = '#ffdf85'; g.lineWidth = 1.8; diamond(sx, sy, 0.925); g.stroke(); diamond(sx, sy, 0.79); g.stroke();
-        g.fillStyle = '#fff3c9';
-        for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const px = sx + a * HW * 0.86, py = sy + b * HH * 0.86; g.beginPath(); g.moveTo(px - 4, py); g.lineTo(px, py - 2.4); g.lineTo(px + 4, py); g.lineTo(px, py + 2.4); g.closePath(); g.fill(); }
+        g.strokeStyle = 'rgba(70,45,5,.35)'; g.lineWidth = 4.5; diamond(sx, sy, 0.86); g.stroke();
+        g.strokeStyle = '#ffd35c'; g.lineWidth = 2.4; diamond(sx, sy, 0.86); g.stroke();
       }
     }
   }

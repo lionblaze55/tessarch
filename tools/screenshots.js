@@ -55,7 +55,7 @@ const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'site', 'assets',
     }
     while (S.cur !== 0) T.apply(S, { k: 'end', p: S.cur });
     S.players[0].stars = 14;
-    // Turn the slabs around our cities and units, so the shot shows land
+    // Lift the clouds around our cities and units, so the shot shows land
     for (const c of T.citiesOf(S, 0)) T.reveal(S, 0, c.x, c.y, 4);
     for (const u of T.unitsOf(S, 0)) T.reveal(S, 0, u.x, u.y, 3);
     T.Game.net = null; T.Game.start(S, [], {}); T.UI.enterGame();
