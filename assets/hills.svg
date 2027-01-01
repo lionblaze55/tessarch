@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 420" preserveAspectRatio="none">
+<polygon fill="#3f9a8c" points="0,420 0,214 175,86 350,210 525,66 700,211 875,68 1050,229 1225,115 1400,206 1400,420"/>
+<polygon fill="#fff" opacity=".85" points="525,66 568,102 525,112 486,98"/>
+<polygon fill="#fff" opacity=".85" points="875,68 918,107 875,116 838,98"/>
+<polygon fill="#000" opacity=".13" points="175,86 350,210 175,250"/>
+<polygon fill="#000" opacity=".13" points="525,66 700,211 525,250"/>
+<polygon fill="#000" opacity=".13" points="875,68 1050,229 875,250"/>
+<polygon fill="#000" opacity=".13" points="1225,115 1400,206 1225,250"/>
+<polygon fill="#2c7a5c" points="0,420 0,277 140,168 280,288 420,201 560,285 700,196 840,279 980,237 1120,286 1260,216 1400,272 1400,420"/>
+<polygon fill="#000" opacity=".13" points="140,168 280,288 140,310"/>
+<polygon fill="#000" opacity=".13" points="420,201 560,285 420,310"/>
+<polygon fill="#000" opacity=".13" points="700,196 840,279 700,310"/>
+<polygon fill="#000" opacity=".13" points="980,237 1120,286 980,310"/>
+<polygon fill="#000" opacity=".13" points="1260,216 1400,272 1260,310"/>
+<polygon fill="#0d2a38" points="0,420 0,352 200,300 400,360 600,318 800,364 1000,322 1200,366 1400,330 1400,420"/>
+</svg>

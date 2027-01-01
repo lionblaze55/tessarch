@@ -1,0 +1,25 @@
+{
+  "name": "Tessarch",
+  "short_name": "Tessarch",
+  "description": "A turn-based 4X strategy game for phones and browsers, with mods, a map editor and multiplayer.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d2a38",
+  "theme_color": "#0d2a38",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

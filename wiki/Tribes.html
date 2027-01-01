@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tribes · Tessarch wiki</title>
+<meta name="description" content="A free, open-source turn-based strategy game for Android and the browser: nine tribes, mods, a map editor and games with friends over local Wi-Fi.">
+<meta name="theme-color" content="#0d2a38">
+<meta property="og:title" content="Tribes · Tessarch wiki">
+<meta property="og:description" content="A free, open-source turn-based strategy game for Android and the browser: nine tribes, mods, a map editor and games with friends over local Wi-Fi.">
+<meta property="og:image" content="https://lionblaze55.github.io/tessarch/assets/shots/card.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Tessarch</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../play/index.html">Play</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/tessarch" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="How-to-play.html">How to play</a>
+<a href="Tribes.html" aria-current="page">Tribes</a>
+<a href="Units.html">Units</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Map-editor.html">Map editor</a>
+<a href="Mods-and-texture-packs.html">Mods and texture packs</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Modding.html">Modding reference</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="tribes">Tribes<a class="headerlink" href="#tribes" title="Permanent link">#</a></h1>
+<!-- Written by tools/wiki-tables.js from src/core/rules.js. Change the rules, then run the tool. -->
+
+<p>A tribe decides your first technology, your first unit, what your homeland looks like and which resources are common
+there. Each also has a power: one rule that works differently for them.
+Every tribe's capital can reach level 2 with one cheap technology at most. Solmere is the easiest to learn with
+and Vorn the hardest.</p>
+<table>
+<thead>
+<tr>
+<th>Tribe</th>
+<th>Starts with</th>
+<th>Power</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><a href="#solmere">Solmere</a></strong></td>
+<td>Cultivation and a warrior</td>
+<td>Fruit you gather grows back after seven turns.</td>
+</tr>
+<tr>
+<td><strong><a href="#karrow">Karrow</a></strong></td>
+<td>Climbing and a warrior</td>
+<td>A unit in one of your cities, or on a mountain inside your borders, can move straight to any other.</td>
+</tr>
+<tr>
+<td><strong><a href="#naiori">Naiori</a></strong></td>
+<td>Fishing and a warrior</td>
+<td>A unit on a raft or ship in shallow water can found a city there for 6 tesserae.</td>
+</tr>
+<tr>
+<td><strong><a href="#brannoch">Brannoch</a></strong></td>
+<td>Hunting and a warrior</td>
+<td>Your units walk through forests as if they were open fields, and nobody sees them there without standing next to them.</td>
+</tr>
+<tr>
+<td><strong><a href="#zephari">Zephari</a></strong></td>
+<td>Riding and a rider</td>
+<td>Any city but the capital can be packed into a caravan and set up somewhere else, level and all.</td>
+</tr>
+<tr>
+<td><strong><a href="#vorn">Vorn</a></strong></td>
+<td>Smithing and a swordsman</td>
+<td>You earn 3 tesserae for every kill and 8 for every city you take. Your cities of level 2 and up earn one less.</td>
+</tr>
+<tr>
+<td><strong><a href="#ophira">Ophira</a></strong></td>
+<td>Pilgrimage and a warrior</td>
+<td>Every six turns you can copy a technology for free from a tribe whose city you have seen.</td>
+</tr>
+<tr>
+<td><strong><a href="#frostmark">Frostmark</a></strong></td>
+<td>Shieldwall and a defender</td>
+<td>Water next to your land units freezes, so they can cross the sea on foot.</td>
+</tr>
+<tr>
+<td><strong><a href="#ixara">Ixara</a></strong></td>
+<td>Archery and an archer</td>
+<td>You can grow forest from the start for 2 tesserae. Forests in your borders catch rivals, who cannot act on the turn they enter. Your own units pass through any forest freely.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="solmere">Solmere<a class="headerlink" href="#solmere" title="Permanent link">#</a></h2>
+<p>Farmers from sunlit terraces where fruit grows wild and most of the land can be ploughed.</p>
+<p>The gentlest start. Gather the fruit beside your capital on the first turn and leave the tile empty: it grows back, so your cities never stop growing. Research Farming next. Two farms on opposite sides of a city make Terraces, and the fruit comes back faster still.</p>
+<ul>
+<li><strong>Second harvest:</strong> Fruit you gather grows back after seven turns.</li>
+<li><strong>Starts with:</strong> Cultivation and a warrior</li>
+<li><strong>Terraces:</strong> Your own mosaic. Put two farms on two sides of a city. Fruit in this city grows back after three turns. +1 tessera a turn</li>
+<li><strong>First level:</strong> 2 wild fruit by the capital, ready from turn 1</li>
+<li><strong>Plenty of:</strong> Crops, wild fruit</li>
+</ul>
+<h2 id="karrow">Karrow<a class="headerlink" href="#karrow" title="Permanent link">#</a></h2>
+<p>Cliff clans who carve their halls out of the rock and trust stone more than strangers.</p>
+<p>No army is ever far away: units pass through the rock from city to city in a single turn. Take villages quickly, keep a small force, and send it wherever it is needed. A mine beside a bare mountain makes a Deep gate, and then units step out of the tunnel still able to move.</p>
+<ul>
+<li><strong>Tunnels:</strong> A unit in one of your cities, or on a mountain inside your borders, can move straight to any other.</li>
+<li><strong>Starts with:</strong> Climbing and a warrior</li>
+<li><strong>Deep gate:</strong> Your own mosaic. Put a mountain and a mine next to each other. Units that tunnel out of this city can move again afterwards. +1 tessera a turn</li>
+<li><strong>First level:</strong> 2 wild game by the capital, with Hunting</li>
+<li><strong>Plenty of:</strong> Mountains, metal ore</li>
+</ul>
+<h2 id="naiori">Naiori<a class="headerlink" href="#naiori" title="Permanent link">#</a></h2>
+<p>Navigators who live on stilts above the tide and think of the sea as a road.</p>
+<p>Fish beside your capital from the first turn and build a port early. While others fight over villages, you make your own on the water. A second port beside the capital makes a Floating market, and every city you found at sea after that starts a level higher.</p>
+<ul>
+<li><strong>Floating cities:</strong> A unit on a raft or ship in shallow water can found a city there for 6 tesserae.</li>
+<li><strong>Starts with:</strong> Fishing and a warrior</li>
+<li><strong>Floating market:</strong> Your own mosaic. Put two ports on two sides of a city. Your new floating cities start at level 2. +1 tessera a turn</li>
+<li><strong>Also:</strong> More sea on the map</li>
+<li><strong>First level:</strong> 2 fish by the capital, ready from turn 1</li>
+<li><strong>Plenty of:</strong> Whale, fish</li>
+<li><strong>Short of:</strong> Mountains</li>
+</ul>
+<h2 id="brannoch">Brannoch<a class="headerlink" href="#brannoch" title="Permanent link">#</a></h2>
+<p>Hunters of the old woods, patient and quiet, who know every deer path in them.</p>
+<p>Hunt from the first turn and several cities grow quickly. Move through the trees and nobody sees you coming: wait at the edge with archers, which cost you one less, and strike first. A lumber hut between two forests makes a Hunters' lodge, and those strikes hit harder. Attacking gives a unit away for a round.</p>
+<ul>
+<li><strong>Woodcraft:</strong> Your units walk through forests as if they were open fields, and nobody sees them there without standing next to them.</li>
+<li><strong>Starts with:</strong> Hunting and a warrior</li>
+<li><strong>Hunters' lodge:</strong> Your own mosaic. Put two forests and a lumber hut next to each other. Your units have 1 more attack when they strike out of a forest. +1 tessera a turn</li>
+<li><strong>Also:</strong> 1 tessera more at the start; archers cost 1 tessera less; hunt game for 1 tessera</li>
+<li><strong>First level:</strong> 2 wild game by the capital, ready from turn 1</li>
+<li><strong>Plenty of:</strong> Forests, wild game</li>
+<li><strong>Short of:</strong> Crops</li>
+</ul>
+<h2 id="zephari">Zephari<a class="headerlink" href="#zephari" title="Permanent link">#</a></h2>
+<p>Riders of the red steppe who pack up their tents and move before anyone hears of it.</p>
+<p>You start with a rider, which covers two tiles a turn. Race for the nearest villages before the others arrive. When a border gets too hot, or better land turns up, pack the city and move it. Roads on two sides of a city make a Riders' camp, which makes packing free. Guard the caravan: if it falls, the city is gone.</p>
+<ul>
+<li><strong>Nomads:</strong> Any city but the capital can be packed into a caravan and set up somewhere else, level and all.</li>
+<li><strong>Starts with:</strong> Riding and a rider</li>
+<li><strong>Riders' camp:</strong> Your own mosaic. Put two roads on two sides of a city. Riders cost one less here, and packing up a city is free. +1 tessera a turn</li>
+<li><strong>Also:</strong> 1 tessera more at the start; riders have 1.5 defence instead of 1</li>
+<li><strong>First level:</strong> 3 wild fruit by the capital, with Cultivation</li>
+<li><strong>Short of:</strong> Forests</li>
+</ul>
+<h2 id="vorn">Vorn<a class="headerlink" href="#vorn" title="Permanent link">#</a></h2>
+<p>Smiths from the ash fields, where little grows and everyone learns to swing a hammer.</p>
+<p>For players who like to attack. You have a swordsman on the first turn, and every fight you win pays for the next one. You can build a forge without a mine. One beside your capital with a lumber hut across from it makes a War camp, and kills pay more. Sitting still makes you poor, so find a neighbour early and do not let go.</p>
+<ul>
+<li><strong>Spoils of war:</strong> You earn 3 tesserae for every kill and 8 for every city you take. Your cities of level 2 and up earn one less.</li>
+<li><strong>Starts with:</strong> Smithing and a swordsman</li>
+<li><strong>War camp:</strong> Your own mosaic. Put a forge and a lumber hut on two sides of a city. You earn 2 more for every kill. +1 tessera a turn</li>
+<li><strong>Also:</strong> 2 tesserae fewer at the start</li>
+<li><strong>First level:</strong> 2 wild game by the capital, with Hunting</li>
+<li><strong>Plenty of:</strong> Metal ore, mountains</li>
+<li><strong>Short of:</strong> Wild game, wild fruit, crops</li>
+</ul>
+<h2 id="ophira">Ophira<a class="headerlink" href="#ophira" title="Permanent link">#</a></h2>
+<p>Scholars of the blossom valleys who settle most arguments in a library.</p>
+<p>Every technology costs you one less, and some cost nothing at all. Scout early: the more tribes you have met, the more there is to copy. A peak temple beside your capital makes an Observatory, and you copy more often. Nothing helps you in a fight, so guard your cities while you study.</p>
+<ul>
+<li><strong>Borrowed knowledge:</strong> Every six turns you can copy a technology for free from a tribe whose city you have seen.</li>
+<li><strong>Starts with:</strong> Pilgrimage and a warrior</li>
+<li><strong>Observatory:</strong> Your own mosaic. Put a peak temple beside a city. You can copy a technology every four turns. +1 tessera a turn</li>
+<li><strong>Also:</strong> 2 tesserae more at the start; every technology costs 1 tessera less; build peak temple for 9 tesserae</li>
+<li><strong>First level:</strong> 2 wild fruit by the capital, with Cultivation</li>
+<li><strong>Plenty of:</strong> Wild fruit</li>
+</ul>
+<h2 id="frostmark">Frostmark<a class="headerlink" href="#frostmark" title="Permanent link">#</a></h2>
+<p>Wardens of the white north who have outlasted every winter so far.</p>
+<p>Water that stops everyone else is a road for you, in any season. Your defenders are the toughest there are: put one in a village and it is very hard to move. A lumber hut and a mountain beside a city make a Winter hall, and your army crosses ice at twice the speed. They hit softly, so bring something sharper before you attack.</p>
+<ul>
+<li><strong>Walking winter:</strong> Water next to your land units freezes, so they can cross the sea on foot.</li>
+<li><strong>Starts with:</strong> Shieldwall and a defender</li>
+<li><strong>Winter hall:</strong> Your own mosaic. Put a lumber hut and a mountain on two sides of a city. Your units cross ice twice as fast. +1 tessera a turn</li>
+<li><strong>Also:</strong> 5 tesserae more at the start; defenders have 3.5 defence instead of 3; catch fish and hunt game for 1 tessera</li>
+<li><strong>First level:</strong> 3 wild game by the capital, with Hunting</li>
+<li><strong>Plenty of:</strong> Wild game, fish</li>
+<li><strong>Short of:</strong> Wild fruit, crops</li>
+</ul>
+<h2 id="ixara">Ixara<a class="headerlink" href="#ixara" title="Permanent link">#</a></h2>
+<p>Huntresses of the deep jungle. Its women lead the tribe and do its fighting, and few outsiders see who shot first.</p>
+<p>You start with an archer, which hits from two tiles away. Grow jungle on the side your enemies come from: they stumble in, lose their turn, and your archers do the rest. Forests on four sides of a city make a Thorn ring, which wounds anyone who stays. Fruit is everywhere, so Cultivation gives your capital its first level.</p>
+<ul>
+<li><strong>Living jungle:</strong> You can grow forest from the start for 2 tesserae. Forests in your borders catch rivals, who cannot act on the turn they enter. Your own units pass through any forest freely.</li>
+<li><strong>Starts with:</strong> Archery and an archer</li>
+<li><strong>Thorn ring:</strong> Your own mosaic. Put four forests around a city. Rivals in this city's forests lose 2 health every turn. +1 tessera a turn</li>
+<li><strong>First level:</strong> 2 wild fruit by the capital, with Cultivation</li>
+<li><strong>Plenty of:</strong> Forests, wild fruit, wild game</li>
+<li><strong>Short of:</strong> Crops</li>
+</ul>
+<h2 id="more-tribes">More tribes<a class="headerlink" href="#more-tribes" title="Permanent link">#</a></h2>
+<p><a href="Mods-and-texture-packs.html">Mods</a> can add tribes, and the game has a tribe creator on the Mods screen.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/tessarch/edit/main/docs/Tribes.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Tessarch is free software under the <a href="https://github.com/lionblaze55/tessarch/blob/main/LICENSE">MIT licence</a>. It is an independent project, not affiliated with any other game or studio.</p>
+    <p><a href="https://github.com/lionblaze55/tessarch">Source</a> · <a href="https://github.com/lionblaze55/tessarch/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>
