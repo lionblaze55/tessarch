@@ -73,7 +73,7 @@ const URL = 'file://' + path.join(__dirname, '../dist/index.html');
   await p.reload(); await p.waitForSelector('#menu');
   const menu = await p.textContent('#menu');
   check('title: not offered again, and the match is there to continue', !/Tutorial|tutorial/.test(menu) && menu.includes('Continue: Solmere'));
-  await click(p, 'How to play'); await click(p, 'Practise in short lessons');
+  await click(p, 'How to play'); await click(p, 'Practise in short lessons'); await p.waitForSelector('.lessons'); // it opens once the saved games have loaded
   check('guide: leads to the list, with everything ticked', await p.locator('.lesson').count() === ids.length && (await p.locator('.lesson .mark').allTextContents()).every(Boolean));
   await p.screenshot({ path: out + '/lessons.png' });
   await p.context().close();
