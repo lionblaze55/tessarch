@@ -10,7 +10,7 @@ const SUITES = {
   fuzz: 'Random legal moves, checking the game after each one (no browser)',
   play: 'Art gallery and the path a player takes through a game',
   daily: 'The daily map: same day, same game; results, links and bad links',
-  tutorial: 'The tutorial, played by following the coach, and the ways to skip it',
+  tutorial: 'Every lesson, played by hints and by mistakes, and the ways to skip them',
   feel: 'Sound levels and animation',
   editor: 'Map editor on a phone-size screen',
   multiplayer: 'LAN hub, direct WiFi link, saves, mods, pass and play',

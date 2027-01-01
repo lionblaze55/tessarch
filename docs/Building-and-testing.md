@@ -45,7 +45,7 @@ npm run test:all     # rules and the browser suites, about three minutes
 | `fuzz` | Plays random legal moves and checks after each one that units, tiles, cities and tesserae still add up. `node test/fuzz.js 500` runs more games. |
 | `play` | Draws every unit and building, then goes through research, a harvest, a mosaic, training and the victory screen. |
 | `daily` | The daily map: the same day gives the same game, results, links and what happens with bad ones. |
-| `tutorial` | Plays the whole tutorial by tapping only what the coach points at, on four screen sizes, then the ways to skip it, and the tribe picker. |
+| `tutorial` | Plays every lesson by asking for hints and tapping only what they point at, on four screen sizes. Makes the mistakes the lessons are there for. Then leaving, skipping and coming back, and the tribe picker. |
 | `feel` | Every sound's loudness and length, and the animations. |
 | `editor` | The map editor on a phone-size screen. |
 | `multiplayer` | The relay, a direct link between two pages, saves, mods and pass-and-play. |

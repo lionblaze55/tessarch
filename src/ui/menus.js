@@ -29,13 +29,13 @@
     R.onTap = null;
     const saves = await G.listSaves();
     const latest = saves.find(s => !s.over);
-    const fresh = !saves.length && !F.prefs.seenTutorial;
+    const lessons = T.Tutorial.offer(!saves.length), fresh = lessons && !latest;
     const m = h('div.screen', { id: 'menu' },
       h('div.title', {}, h('h1', {}, 'Tess', h('span', {}, 'arch')), h('p', {}, 'Turn-based strategy')),
       h('div.mainbtns', {},
         latest ? btn('Continue: ' + latest.title, () => resume(latest.id), 'gold span') : null,
         // Offered up front until someone has played, skipped it or gone straight to a game. After that it is under How to play.
-        fresh ? btn('Play the tutorial', () => T.Tutorial.start(), 'gold span') : null,
+        lessons ? btn(lessons.label, lessons.click, (latest ? '' : 'gold ') + 'span') : null,
         btn('New game', showNewGame, (latest || fresh ? '' : 'gold ') + 'span'),
         btn('Daily map', () => T.Daily.open()),
         btn('Multiplayer', UI.showMulti),

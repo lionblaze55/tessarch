@@ -15,12 +15,26 @@ Saves stay on the device you play on. To move one, see [Moving a save](#moving-a
 
 ## The tutorial
 
-The first time you open Tessarch, **Play the tutorial** is at the top of the menu. It is a real game on a small map, with a
-coach that points at the next thing to tap: moving, growing a city, a first mosaic, training, claiming a village, technology and a fight.
-It takes about five minutes.
+The first time you open Tessarch, **Play the tutorial** is at the top of the menu. It is eight short lessons, and you learn
+each thing by doing it: every lesson is a small board with a goal, and you work out how to get there.
 
-If you know the game already, tap **New game** instead and it won't be offered again. You can also leave part way with
-**Skip tutorial**, and either keep playing that map or start a new game. To play it again, open **How to play**.
+| Lesson | What you do |
+|---|---|
+| Moving | Claim two villages with a warrior and a rider |
+| Growing a city | Spend 13 tesserae well enough to reach level 3 |
+| Mosaics | Work out where the pieces go, then stop a raider from wrecking them |
+| Fighting | Beat three rivals, without losing anybody if you can |
+| Technology | Find out how to get past a wall of mountains |
+| Seasons | Wait for the water to freeze, then take the city on the other side |
+| The Grand Mosaic | Finish it, and hold it while everyone comes for you |
+| Your first match | A small game against Karrow, with five goals to tick off |
+
+- **Hint** shows the next thing to tap. Ask as often as you like.
+- The round arrow starts the lesson again.
+- Each lesson but the last has a bonus goal. Reach it for a star.
+
+If you know the game already, tap **New game** and the tutorial won't be offered again. The lessons stay under
+**How to play**, and you can take them in any order.
 
 ## Your first game
 

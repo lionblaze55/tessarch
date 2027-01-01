@@ -126,6 +126,12 @@ const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'site', 'assets',
   await page.evaluate(() => { const S = T.Game.S; for (let i = 0; i < 80 && !S.over; i++) T.apply(S, { k: 'end', p: S.cur }); T.Game.tick(); });
   await wait(5200);
   await shot('replay');
+
+  // A lesson
+  await page.evaluate(() => T.Tutorial.start('mosaics'));
+  await wait(900);
+  await shot('lesson');
+  await page.evaluate(async () => { T.UI.hideHud(); await T.Game.leave(); await T.UI.showMenu(); });
   await page.evaluate(() => document.querySelectorAll('.sheet').forEach(e => e.remove()));
 
   await page.evaluate(async () => { await T.Game.leave(); T.UI.hideHud(); await T.UI.showMenu(); });

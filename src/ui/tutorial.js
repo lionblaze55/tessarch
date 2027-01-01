@@ -1,206 +1,113 @@
-// The tutorial: a real game on a small hand-made map, with a coach that points at the next thing to tap.
+// The tutorial: runs the lessons in lessons.js. The coach says what to aim for and answers what you do; it
+// only points at things when you ask for a hint.
 //
-// Nothing is locked. Each step looks at the game and decides whether it has been done, so a player who
-// does things in another order, or wanders off, is never stuck: the coach just points at what is left.
-// Progress is kept in S.tutorial, so a saved tutorial picks up where it stopped. When it ends or is
-// skipped, S.tutorial is removed and the same game carries on as a normal one.
+// A lesson is a real game on a small board, with its notes in S.tutorial: { id, ticks, note, hint, ... }.
+// Lessons are short, so they are not saved, except the last one: it is a whole game, which carries on as a
+// normal one when its goals are done. What you have finished is kept in the `lessons` preference.
 (function () {
-  const T = globalThis.T, R = T.Render, G = T.Game, F = T.Feel, M = T.Mods;
-  const UI = T.UI;
-  const { $, app, h, btn, sheet, toast } = T.UIkit;
+  const T = globalThis.T, R = T.Render, G = T.Game, F = T.Feel, M = T.Mods, UI = T.UI;
+  const { $, app, h, btn, iconBtn, sheet, toast } = T.UIkit;
+  const { list: LESSONS, get, ME } = T.Lessons;
 
-  // ---------- The map ----------
-  // . field  T forest  M mountain  - shallows  ~ ocean  V village  ? ruin  A the player  B the rival
-  // u fruit  c crop  g game  o ore  s fish
-  const MAP = [
-    '~~~~~~~~~~~',
-    '~~----.Tg-~',
-    '~--.M..gB.-',
-    '-sg.g.T.u.-',
-    '-..V...o.T-',
-    '-T...T...c-',
-    '-.uAu..M..-',
-    '-sc.T..V.T-',
-    '~-.T.?...--',
-    '~~-s-...s-~',
-    '~~~~~----~~',
-  ];
+  // The land a lesson's map is drawn with. # is water the player never sees: the rival's home hides there.
   const TILES = {
-    '.': { t: 'field' }, T: { t: 'forest' }, M: { t: 'mountain' }, '-': { t: 'shallow' }, '~': { t: 'ocean' },
-    V: { t: 'field', village: true }, '?': { t: 'field', ruin: true }, A: { t: 'field' }, B: { t: 'field' },
+    '.': { t: 'field' }, T: { t: 'forest' }, M: { t: 'mountain' }, '-': { t: 'shallow' }, '~': { t: 'ocean' }, '#': { t: 'ocean' },
+    V: { t: 'field', village: true }, C: { t: 'field', village: true }, '?': { t: 'field', ruin: true }, A: { t: 'field' }, B: { t: 'field' },
     u: { t: 'field', r: 'fruit' }, c: { t: 'field', r: 'crop' }, g: { t: 'forest', r: 'game' }, o: { t: 'mountain', r: 'ore' }, s: { t: 'shallow', r: 'fish' },
+    w: { t: 'field' }, r: { t: 'field' }, a: { t: 'field' }, x: { t: 'field' },
   };
-  function layout() {
-    const find = ch => { const y = MAP.findIndex(row => row.includes(ch)); return [MAP[y].indexOf(ch), y]; };
-    return { format: T.MAP_FORMAT, name: 'Tutorial', size: MAP.length, tiles: MAP.join('').split('').map(ch => ({ ...TILES[ch] })), starts: [find('A'), find('B')], help: false }; // the map is laid out by hand
-  }
+  const UNITS = { w: [0, 'warrior'], r: [0, 'rider'], a: [0, 'archer'], x: [1, 'warrior'] };
 
-  async function start() {
-    await M.applyAll([]); // always the base rules, whatever mods are on
+  const finished = () => F.prefs.lessons || {};
+  const nextUp = () => LESSONS.find(q => !finished()[q.id]);
+
+  // ---------- Setting up a board ----------
+  function board(lesson) {
+    const rows = lesson.map, size = rows.length, cells = rows.join('').split('');
+    const at = ch => { const i = cells.indexOf(ch); return [i % size, Math.floor(i / size)]; };
     const S = T.newGame({
-      layout: layout(), seed: 7, mode: 'conquest', difficulty: 'easy',
+      layout: { format: T.MAP_FORMAT, name: lesson.name, size, tiles: cells.map(ch => ({ ...TILES[ch] })), starts: [at('A'), at('B')], help: false },
+      seed: 7, mode: 'conquest', difficulty: 'easy', grand: !!(lesson.grand || lesson.match),
       players: [{ tribe: 'solmere', kind: 'human' }, { tribe: 'karrow', kind: 'ai', difficulty: 'easy' }],
     });
-    S.tutorial = { step: 0 };
-    // For the lesson on mosaics: a farm beside the crop, and what it takes to build a second one.
-    // The seasons wait until the lessons are over.
-    const crop = S.tiles.find(t => t.r === 'crop' && t.o === T.citiesOf(S, ME)[0].id);
-    T.tile(S, crop.x + 1, crop.y).b = 'farm';
-    S.players[ME].techs.farming = true;
-    S.players[ME].stars += T.db.actions.farm.cost;
-    S.seasons = false;
-    F.setPref('seenTutorial', true);
+    const me = S.players[ME], rival = S.players[1];
+    S.seasons = !!(lesson.seasons || lesson.match);
+    if (!lesson.match) {
+      for (const u of Object.values(S.units)) if (!(u.o === ME && lesson.home)) { T.tile(S, u.x, u.y).u = null; delete S.units[u.id]; }
+      me.stars = lesson.stars || 0; rival.stars = 0;
+      cells.forEach((ch, i) => { me.explored[i] = ch === '#' || ch === 'B' ? 0 : 1; rival.explored[i] = 1; });
+      if (lesson.turn) { S.turn = lesson.turn; me.lastAttack = rival.lastAttack = S.turn; }
+      // A city the rival already holds
+      if (cells.includes('C')) { const u = T.spawn(S, 1, 'warrior', ...at('C'), null, true); S.cur = 1; T.apply(S, { k: 'capture', p: 1, u: u.id }); S.cur = 0; T.tile(S, u.x, u.y).u = null; delete S.units[u.id]; }
+      cells.forEach((ch, i) => { const q = UNITS[ch]; if (q) T.spawn(S, q[0], q[1], i % size, Math.floor(i / size), null, true); });
+    }
+    for (const id of lesson.techs || []) me.techs[id] = true;
+    if (lesson.setup) lesson.setup(S);
+    S.tutorial = { id: lesson.id, ticks: lesson.goals.map(() => false), note: null, hint: !!lesson.goals[0].lead, match: !!lesson.match };
+    return S;
+  }
+
+  async function start(id) {
+    const lesson = get(id) || nextUp() || LESSONS[0];
+    G.stopTick(); clear();
+    T.UIkit.closeSheets();
+    if (G.net) await G.leave();
+    await M.applyAll([]); // always the base rules, whatever mods are on
+    const S = board(lesson);
+    busy = false;
+    UI.clearSel();
     G.start(S, [], { fresh: true });
     UI.enterGame();
     G.autosave();
+    arm();
   }
 
-  // While the tutorial runs the rival only passes its turn, so the lessons happen in peace.
-  G.scripted = S => (S.tutorial ? { k: 'end', p: S.cur } : null);
+  // Outside the last lesson the rival does what the lesson says, and otherwise passes its turn
+  G.scripted = S => { const q = S.tutorial && lessonOf(S); return q && !q.match ? (q.rival && q.rival(S)) || { k: 'end', p: S.cur } : null; };
+  const lessonOf = S => get(S.tutorial.id);
 
-  // ---------- Reading the game ----------
-  const ME = 0;
-  const cities = S => T.citiesOf(S, ME);
-  const units = S => T.unitsOf(S, ME);
-  const canMove = (S, u) => Object.keys(T.reach(S, u)).length > 0;
-  const chipNamed = text => [...document.querySelectorAll('#panel .chip')].find(c => c.textContent.includes(text));
-  const button = label => $(`#hud [aria-label="${label}"]`);
-  const endTurn = text => ({ text, el: $('#hud .endturn') });
-  const near = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-
-  // The free village closest to the capital
-  function village(S) {
-    const c = cities(S)[0];
-    return c && S.tiles.filter(t => t.village).sort((a, b) => near(a, c) - near(b, c))[0];
-  }
-  // The reachable tile that brings a unit closest to a goal
-  function stepTo(S, u, goal) {
-    return Object.values(T.reach(S, u)).sort((a, b) => near(a, goal) - near(b, goal) || (Math.abs(a.x - goal.x) + Math.abs(a.y - goal.y)) - (Math.abs(b.x - goal.x) + Math.abs(b.y - goal.y)))[0];
-  }
-  const selectedUnit = S => { const q = UI.selection(); return q && q.mode === 'unit' ? S.units[q.id] : null; };
-  const selectedTile = t => { const q = UI.selection(); return q && q.mode === 'tile' && q.x === t.x && q.y === t.y; };
-
-  // Puts a rival scout next to one of the player's units, for the lesson on fighting
-  function sendScout(S) {
-    for (const u of units(S)) {
-      for (const [dx, dy] of [[1, 0], [0, -1], [1, -1], [0, 1], [-1, 0], [1, 1], [-1, -1], [-1, 1]]) {
-        const t = T.inb(S, u.x + dx, u.y + dy) && T.tile(S, u.x + dx, u.y + dy);
-        if (!t || t.u || t.city || t.village || t.t !== 'field') continue;
-        T.reveal(S, ME, t.x, t.y, 1);
-        const scout = T.spawn(S, 1, 'warrior', t.x, t.y, null, true);
-        return scout.id;
-      }
-    }
-    return null;
+  // Shows the whole board of a lesson, between the coach above and the buttons below
+  function frame(S) {
+    if (!S.tutorial || S.tutorial.match) return false;
+    const box = $('#map canvas').getBoundingClientRect(), wide = innerWidth > innerHeight && innerHeight <= 520;
+    const pts = S.tiles.filter((t, i) => S.players[ME].explored[i] && t.t !== 'ocean').map(t => R.toScreen(t.x, t.y));
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs) - 52, x1 = Math.max(...xs) + 52, y0 = Math.min(...ys) - 70, y1 = Math.max(...ys) + 34;
+    const top = wide ? 62 : 210, bottom = wide ? 10 : 190, width = wide ? box.width * 0.56 : box.width;
+    const z = Math.max(0.5, Math.min(1.25, width / (x1 - x0), (box.height - top - bottom) / (y1 - y0)));
+    R.centerOn(0, 0, z);
+    R.cam.x = (x0 + x1) / 2 + (box.width - width) / 2 / z;
+    R.cam.y = (y0 + y1) / 2 - (top - bottom) / 2 / z;
+    R._pan = null; R.touch();
+    return true;
   }
 
-  // ---------- The steps ----------
-  // done(S): has this been learned?  show(S): { text, tile?, el?, next? } for the coach.
-  //   tile  a map tile to point at    el  a button to light up    next  the step only needs reading
-  const STEPS = [
-    {
-      done: S => S.tutorial.read,
-      show: S => ({ text: 'This is Solmere, your first city, with a warrior inside it. Over the next few turns you will grow the city, claim a second one and win a fight.', tile: cities(S)[0], next: true }),
-    },
-    {
-      done: S => S.turn > 0 || units(S).some(u => u.moved),
-      show: S => {
-        const u = units(S)[0], sel = selectedUnit(S);
-        if (sel) return { text: 'White markers show where the warrior can go. There is a small village nearby. Tap the marked tile to head towards it.', tile: stepTo(S, sel, village(S)) };
-        return { text: 'Tap your warrior to select it.', tile: u };
-      },
-    },
-    {
-      done: S => cities(S)[0].level >= 2,
-      show: S => {
-        const c = cities(S)[0], gather = T.db.actions[fruitAction()];
-        const fruit = S.tiles.find(t => t.r === 'fruit' && t.o === c.id);
-        if (!fruit) return endTurn('Tap End turn to collect more tesserae.');
-        if (S.players[ME].stars < gather.cost) return endTurn('Gathering costs tesserae, the gold stones at the top left, and you have run out. Tap End turn to collect more.');
-        if (selectedTile(fruit)) return { text: `Tap ${gather.name}. It costs ${gather.cost} tesserae, the gold stones at the top, and adds ${gather.pop} to the city's growth.`, el: chipNamed(gather.name) };
-        return { text: c.pop ? 'One more and the city gains a level. Tap the other fruit.' : 'Now make the city grow. The gold line is your border. Tap the wild fruit inside it.', tile: fruit };
-      },
-    },
-    {
-      done: S => { const c = cities(S)[0]; return !!c.earned.granary || !cropBy(S, c); },
-      show: S => {
-        const crop = cropBy(S, cities(S)[0]), farm = T.db.actions.farm;
-        if (S.players[ME].stars < farm.cost) return endTurn(`Level 2, so the city earns more. Next is a farm for ${farm.cost} tesserae. Tap End turn to collect them.`);
-        if (selectedTile(crop)) return { text: 'Tap Build farm. Two farms side by side make a Granary, and the city grows at once.', el: chipNamed(farm.name) };
-        return { text: 'Level 2! Now for a mosaic. Buildings that form a pattern around a city give it a bonus. There is one farm already, so tap the crop beside it.', tile: crop };
-      },
-    },
-    {
-      done: S => S.turn > 0,
-      show: () => endTurn('Your first mosaic, edged in gold. The bonus lasts while the pattern stands, so guard it. That is all for now. Tap End turn, and your cities pay you.'),
-    },
-    {
-      done: S => units(S).length >= 2 || cities(S).length >= 2,
-      show: S => {
-        const c = cities(S)[0], u = T.unitAt(S, c.x, c.y);
-        if (u && canMove(S, u)) return { text: 'A city can only train a unit while nobody is standing in it. Move your warrior out first.', tile: selectedUnit(S) === u ? stepTo(S, u, village(S)) : u };
-        if (u) return endTurn('A city can only train a unit while nobody is standing in it. Tap End turn, then move your warrior out.');
-        if (S.players[ME].stars < T.unitDef(S, ME, 'warrior').cost) return endTurn('You need 2 tesserae to train a warrior. Tap End turn to collect more.');
-        if (selectedTile(c)) return { text: 'Tap Warrior to train one for 2 tesserae. It can move from next turn.', el: chipNamed('Warrior') };
-        return { text: 'You have tesserae again. Tap your city to train a second warrior, so home is not left empty.', tile: c };
-      },
-    },
-    {
-      done: S => cities(S).length >= 2,
-      show: S => {
-        const v = village(S);
-        if (!v) return endTurn('Tap End turn.');
-        const on = units(S).find(u => u.x === v.x && u.y === v.y), sel = selectedUnit(S);
-        if (on && T.canCapture(S, on)) return sel === on ? { text: 'Tap Claim village. It becomes your city, with its own border and income.', el: chipNamed('Claim village') } : { text: 'Your warrior has held the village for a turn. Tap it.', tile: on };
-        if (on) return endTurn('Your warrior is standing on the village. It can claim it next turn, so tap End turn.');
-        const u = units(S).filter(q => canMove(S, q)).sort((a, b) => near(a, v) - near(b, v))[0];
-        if (!u) return endTurn('Everyone has moved. Tap End turn and carry on towards the village.');
-        if (sel && canMove(S, sel)) return { text: 'Tap the marked tile to move towards the village.', tile: stepTo(S, sel, v) };
-        return { text: 'Next, the village. Tap the warrior closest to it.', tile: u };
-      },
-    },
-    {
-      done: S => Object.keys(S.players[ME].techs).length >= 3, // it starts with two
-      show: S => {
-        const short = T.techCost(S, ME, 'hunting') - S.players[ME].stars;
-        if (short > 0) return endTurn(`Two cities! Next comes technology. You need ${short} more tessera${short > 1 ? 'e' : ''} for it, so tap End turn.`);
-        if ($('.sheet.techinfo')) return { text: 'Each card lists what it unlocks. Tap Research.', sheet: '.techinfo', el: $('.sheet.techinfo .btn.gold') };
-        if ($('.sheet.techs')) return { text: 'Gold outlines are the ones you can afford. Your new city has wild game beside it, so Hunting is a good pick. Tap it.', sheet: '.techs', el: $('.sheet.techs [data-tech="hunting"]') };
-        return { text: 'Technology unlocks new units, harvests and buildings. Tap the technology button.', el: button('Technology') };
-      },
-    },
-    {
-      // The scout arrives at the start of a turn, when every unit is ready to fight
-      done: S => { const q = S.tutorial; if (q.turn === undefined) q.turn = S.turn; return S.turn > q.turn; },
-      show: () => ($('.sheet.techs')
-        ? { text: 'Hunting is known now. Close this screen to go back to the map.', sheet: '.techs', el: $('.sheet.techs [aria-label="Close"]') }
-        : endTurn('Good. You can hunt the game beside your new city when you have the tesserae. Tap End turn. You are about to have company.')),
-    },
-    {
-      done: S => {
-        const q = S.tutorial;
-        if (q.scout === undefined) { q.scout = sendScout(S); F.sfx('drum'); }
-        return !q.scout || !S.units[q.scout];
-      },
-      show: S => {
-        const foe = S.units[S.tutorial.scout], sel = selectedUnit(S);
-        const ready = units(S).filter(u => T.targets(S, u).some(v => v.id === foe.id));
-        const mover = units(S).filter(u => canMove(S, u)).sort((a, b) => near(a, foe) - near(b, foe))[0];
-        if (sel && ready.includes(sel)) return { text: T.forecast(S, sel, foe).kills
-          ? 'One more hit will finish it. Tap the red outline.'
-          : 'Tap the red outline to attack. The number is the damage you will do. If the enemy survives, it hits back.', tile: foe };
-        if (ready.length) return { text: foe.hp < foe.max ? 'The scout is hurt, and a hurt unit hits less hard. Tap a warrior beside it.' : 'A scout from Karrow, the rival tribe, has found you. Tap your warrior beside it.', tile: ready[0] };
-        if (sel && canMove(S, sel)) return { text: 'Move next to the scout. A warrior can move and attack in the same turn.', tile: stepTo(S, sel, foe) };
-        if (mover) return { text: 'The scout is still there. Tap a warrior to go after it.', tile: mover };
-        return endTurn('Each unit attacks once a turn. Tap End turn and finish the scout off.');
-      },
-    },
-  ];
-  const cropBy = (S, c) => S.tiles.find(t => t.r === 'crop' && t.o === c.id);
-  const fruitAction = () => Object.keys(T.db.actions).find(k => T.db.actions[k].need && T.db.actions[k].need.resource === 'fruit');
+  // ---------- Listening to the game ----------
+  G.onEvents = function (events) {
+    const S = G.S, L = S && S.tutorial, lesson = L && lessonOf(S);
+    if (!lesson) return;
+    let said = null;
+    for (const e of events) { const n = lesson.react && lesson.react(S, e, L); if (n) said = n; }
+    const own = events.some(e => e.type !== 'turn') && S.cur === ME;
+    // A remark on your own move is stale by your next turn; one on what the rival did is not
+    const back = events.some(e => e.type === 'turn' && e.p === ME);
+    if (said) { L.note = said; L.mine = S.cur === ME && !back; } else if (own || (back && L.mine)) L.note = null;
+    if (back && lesson.begin) lesson.begin(S, L);
+    // A hint is for one action. In the very first goal the coach keeps pointing.
+    const first = lesson.goals[0];
+    if (L.hint && !(first.lead && !first.done(S, L))) L.hint = false;
+    arm();
+  };
+
+  // If nothing happens for a while, the Hint button asks to be noticed
+  let idle = 0;
+  function arm() {
+    clearTimeout(idle);
+    const b = $('.coach .hintbtn'); if (b) b.classList.remove('nudge');
+    idle = setTimeout(() => { const q = $('.coach .hintbtn'); if (q && G.S && G.S.tutorial && !G.S.tutorial.hint) q.classList.add('nudge'); }, 15000);
+  }
 
   // ---------- The coach ----------
-  let coach = null, lit = null, pointed = -1;
+  let coach = null, lit = null, pointed = '', busy = false;
 
   function clear() {
     if (coach) { coach.remove(); coach = null; }
@@ -215,80 +122,174 @@
     return !hit || hit.tagName !== 'CANVAS';
   }
 
-  // Called after every change on screen: moves past finished steps and draws the current one
+  // Ticks off what has been done. True when that changed anything.
+  function check(S, L, lesson) {
+    let fresh = false;
+    lesson.goals.forEach((q, i) => {
+      if (L.ticks[i] || !q.done(S, L)) return;
+      // Goals come one after another, except in the match
+      if (!lesson.match && L.ticks.slice(0, i).includes(false)) return;
+      L.ticks[i] = fresh = true;
+      L.just = i;
+      if (q.then) { q.then(S, L); if (!S.over && i < lesson.goals.length - 1) F.sfx('drum'); }
+    });
+    if (lesson.next && lesson.next(S, L)) { F.sfx('drum'); L.note = null; }
+    if (fresh) { F.sfx('task'); F.buzz([20, 40, 20]); R.touch(); }
+    return fresh;
+  }
+
+  // Called after every change on screen
   function update() {
     const S = G.S;
     clear();
     if (!S || !S.tutorial || !$('#hud')) return;
-    if (S.over) { delete S.tutorial; return; }
-    if (!G.myTurn()) return;
-    if (!cities(S).length) { delete S.tutorial; return; }
-    const q = S.tutorial;
-    while (q.step < STEPS.length && STEPS[q.step].done(S)) q.step++;
-    if (q.step >= STEPS.length) { finish(); return; }
-    const now = STEPS[q.step].show(S);
-    // Over a dialog the coach only speaks if the step is about that dialog
+    const L = S.tutorial, lesson = lessonOf(S);
+    if (!lesson) { delete S.tutorial; S.seasons = true; return; } // a tutorial saved by an older version
+    if (L.closed) return;
+    // Winning the match outright passes it too, and gets the usual victory screen
+    if (lesson.match && S.over && S.over.winner === ME) { F.setPref('lessons', { ...finished(), [lesson.id]: 1 }); delete S.tutorial; return; }
+    check(S, L, lesson);
+    if (L.ticks.every(Boolean)) { draw(S, L, lesson, null); complete(S, lesson); return; }
+    const why = lesson.fail && !busy && lesson.fail(S, L);
+    if (why || (S.over && !busy)) { draw(S, L, lesson, null); failed(S, lesson, why || 'Karrow took your last city. Keep a warrior at home when they are near.'); return; }
+    if (busy || (!G.myTurn() && !S.over)) { draw(S, L, lesson, null); return; }
+    draw(S, L, lesson, L.hint ? lesson.hint(S, L) : null);
+  }
+
+  // A mosaic, the way round it fits on this board
+  const pics = {};
+  function picture({ pattern, turned }) {
+    if (!turned) return T.patternImg(pattern, 'solmere');
+    return pics[pattern] || (pics[pattern] = T.Art.mosaicPicture(T.db.mosaicShapes[pattern].find(s => { const c = s.find(q => q[2] === 'city'); return s.some(q => q[0] - c[0] === turned[0] && q[1] - c[1] === turned[1]); }), 'solmere', 150));
+  }
+
+  function draw(S, L, lesson, hint) {
     const top = [...document.querySelectorAll('.sheet')].pop();
-    if (top && !(now.sheet && top.matches(now.sheet))) return;
-    coach = h('div.coach', { role: 'status' },
-      h('div.coach-top', {}, h('span', {}, `Tutorial, ${q.step + 1} of ${STEPS.length}`), h('button.link', { type: 'button', click: skip }, 'Skip tutorial')),
-      h('p', {}, now.text),
-      now.next ? btn('Next', () => { q.read = true; F.sfx('tap'); update(); }, 'gold small coached') : null);
-    if (top) {
-      const inner = top.querySelector('.inner'), head = inner.querySelector('.top, h3');
-      if (head) head.after(coach); else inner.prepend(coach);
-    } else $('#hud .topbar').after(coach);
-    if (now.el) { lit = now.el; lit.classList.add('coached'); }
-    if (now.tile && !top) {
-      R.hint = { x: now.tile.x, y: now.tile.y };
-      // Bring it into the part of the map that nothing covers: the lower left on a sideways phone, else the middle
-      if (pointed !== q.step || covered(now.tile)) {
-        pointed = q.step;
-        if (innerWidth > innerHeight && innerHeight <= 520) R.panTo(now.tile.x, now.tile.y, 0.28, 0.68);
-        else R.panTo(now.tile.x, now.tile.y, 0.5, 0.45);
+    // Over a dialog the coach only speaks if the hint is about that dialog, or to comment on the technologies
+    const inside = top && (hint && hint.sheet ? top.matches(hint.sheet) : top.matches('.techs'));
+    if (top && !inside) return;
+    if (hint && (top ? !(hint.sheet && inside) : hint.sheet)) hint = null;
+    const now = lesson.goals[L.ticks.indexOf(false)], pattern = now && now.pattern;
+    const text = (hint && (now && now.lead && !inside && !UI.selection() ? now.text + ' ' : '') + hint.text) || L.note || (now && now.text) || lesson.text || 'Done!';
+    const just = L.just; L.just = undefined;
+    coach = h('div.coach' + (hint ? '.hinting' : ''), { role: 'status' },
+      h('div.coach-top', {}, h('span', {}, lesson.name),
+        inside && !top.matches('.techs') ? null : btn('Hint', () => { L.hint = true; F.sfx('tap'); update(); }, 'hintbtn', { disabled: !!hint }),
+        inside ? null : iconBtn('replay', () => start(lesson.id), 'Start this lesson again'),
+        inside ? null : iconBtn('close', leaveBox, 'Leave the lesson')),
+      h('div.coach-say', {}, pattern ? h('img', { src: picture(now), alt: 'The pattern', width: 72, height: 72 }) : null, h('p', {}, text)),
+      inside ? null : h('ul.goals', {}, lesson.goals.map((q, i) => h('li' + (L.ticks[i] ? '.done' : '') + (i === just ? '.just' : ''), {}, q.label))));
+    if (inside) { const inner = top.querySelector('.inner'), head = inner.querySelector('.top, h3'); if (head) head.after(coach); else inner.prepend(coach); } else $('#hud .topbar').after(coach);
+    if (!hint) { pointed = ''; return; }
+    if (hint.el) { lit = hint.el; lit.classList.add('coached'); if (!top) lit.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    if (hint.tile && !top) {
+      R.hint = { x: hint.tile.x, y: hint.tile.y };
+      const key = hint.tile.x + ',' + hint.tile.y;
+      // Bring it into the part of the map that nothing covers
+      if (pointed !== key && covered(hint.tile)) {
+        if (innerWidth > innerHeight && innerHeight <= 520) R.panTo(hint.tile.x, hint.tile.y, 0.28, 0.58); else R.panTo(hint.tile.x, hint.tile.y, 0.5, 0.52);
       }
+      pointed = key;
       R.touch();
     }
   }
 
-  function end() { delete G.S.tutorial; G.S.seasons = true; clear(); pointed = -1; G.autosave(); UI.refresh(); }
-  async function toNewGame() { await G.leave(); UI.hideHud(); await UI.showMenu(); UI.showNewGame(); }
+  // ---------- How a lesson ends ----------
+  // Lets the last move finish on screen first
+  function after(S, f) {
+    if (busy) return;
+    busy = true;
+    setTimeout(() => { busy = false; if (G.S === S && S.tutorial) f(); }, Math.min(2600, Math.max(900, (G.animUntil || 0) - performance.now() + 500)));
+  }
 
-  function skip() {
+  const rows = (lesson, L, won) => h('ul.goals.big', {}, lesson.goals.map((q, i) => h('li' + (L.ticks[i] ? '.done' : ''), {}, q.label)),
+    lesson.bonus ? h('li.bonus' + (won ? '.done' : ''), {}, lesson.bonus.label) : null);
+
+  function complete(S, lesson) {
+    after(S, () => {
+      const L = S.tutorial, won = !!lesson.bonus && lesson.bonus.done(S, L), was = finished()[lesson.id] || 0;
+      F.setPref('lessons', { ...finished(), [lesson.id]: Math.max(was, won ? 2 : 1) });
+      F.sfx('victory');
+      clear();
+      if (lesson.match) { carryOn(); return; }
+      L.closed = true;
+      const next = LESSONS[LESSONS.indexOf(lesson) + 1];
+      show([
+        h('h3', {}, lesson.name + ': done'),
+        rows(lesson, L, won),
+        h('p', {}, lesson.learned),
+        h('div.stack', {},
+          btn('Next: ' + next.name, () => start(next.id), 'gold wide'),
+          btn(won ? 'Play it again' : 'Try again for the bonus', () => start(lesson.id), 'wide'),
+          btn('All lessons', open, 'ghost wide')),
+      ]);
+    });
+  }
+  function failed(S, lesson, why) {
+    after(S, () => {
+      F.sfx('error');
+      clear();
+      S.tutorial.closed = true;
+      show([h('h3', {}, 'Not this time'), h('p', {}, why), h('div.stack', {}, btn('Try again', () => start(lesson.id), 'gold wide'), btn('All lessons', open, 'ghost wide'))]);
+    });
+  }
+  // The match is over as a lesson, and goes on as a game
+  function carryOn() {
+    end();
+    show([
+      h('h3', {}, 'You know the game'),
+      h('p', {}, 'Karrow is still out there. Win by taking every city of theirs, or with a Grand Mosaic.'),
+      h('div.stack', {}, btn('Keep playing', () => T.UIkit.closeSheets(), 'gold wide'), btn('Start a new game', toNewGame, 'wide')),
+    ]);
+  }
+  function show(content) { const s = sheet(content, { center: true, modal: true }); s.classList.add('tutorial-end'); return s; }
+
+  // ---------- Leaving ----------
+  function end() { delete G.S.tutorial; clear(); clearTimeout(idle); G.autosave(); UI.refresh(); }
+  async function toTitle() { clear(); clearTimeout(idle); T.UIkit.closeSheets(); if (G.S) await G.leave(); UI.hideHud(); await UI.showMenu(); }
+  async function toNewGame() { await toTitle(); UI.showNewGame(); }
+  // Someone who leaves for a game is not asked about the tutorial again; it stays under How to play
+  const quit = () => F.setPref('lessonsOff', true);
+
+  function leaveBox() {
+    const match = G.S.tutorial.match;
     const s = sheet([
-      h('h3', {}, 'Skip the tutorial?'),
-      h('p', {}, 'You can play it again any time from How to play.'),
+      h('h3', {}, match ? 'Stop the lesson?' : 'Leave this lesson?'),
+      h('p', {}, 'The lessons stay under How to play, and you can take them in any order.'),
       h('div.stack', {},
-        btn('Start a new game', () => { s.remove(); end(); toNewGame(); }, 'gold wide'),
-        btn('Keep playing this map', () => { s.remove(); end(); toast('Tutorial off. Karrow will play for real from now on.'); }, 'wide'),
-        btn('Go back to the tutorial', () => { s.remove(); }, 'ghost wide')),
+        btn('Go back to it', () => s.remove(), 'gold wide'),
+        match ? btn('Keep playing without the goals', () => { s.remove(); quit(); end(); toast('The goals are off. This is a normal game now.'); }, 'wide') : null,
+        btn('All lessons', open, 'wide'),
+        btn('Skip the tutorial and start a new game', () => { quit(); toNewGame(); }, 'wide'),
+        btn('Back to title', toTitle, 'ghost wide')),
     ], { center: true });
   }
 
-  function finish() {
-    end();
-    F.sfx('victory');
+  // ---------- The list of lessons ----------
+  async function open() {
+    if (G.S || !$('#menu')) await toTitle();
+    const done = finished(), next = nextUp();
     const s = sheet([
-      h('h3', {}, 'You know the basics'),
-      h('p', {}, 'A few things to try next:'),
-      h('ul.plain', {},
-        h('li', {}, 'Tap your city, then Mosaics, to see every pattern and where it would fit. Start with Terraces, which only your tribe can build.'),
-        h('li', {}, 'There are two ways to win: be the last tribe standing, or build a Grand Mosaic around your capital and hold it for five turns.'),
-        h('li', {}, 'Watch the season at the top of the screen. In winter the shallows freeze and armies walk across.'),
-        h('li', {}, 'Every tribe has a power of its own. As Solmere, the fruit you gather grows back.'),
-        h('li', {}, 'Leave a unit in cities near an enemy. An empty city can be captured.'),
-        h('li', {}, 'A hurt unit that stays put can Recover, and heals faster inside your border.'),
-        h('li', {}, 'To win, capture every rival city. There is also a mode for the highest score in 30 turns.')),
-      h('p', {}, 'This game is not over. Karrow is still out there to the east and will play for real from now on.'),
-      h('div.stack', {},
-        btn('Keep playing', () => s.remove(), 'gold wide'),
-        btn('Start a new game', () => { s.remove(); toNewGame(); }, 'wide')),
-    ], { center: true, modal: true });
-    s.classList.add('tutorial-end');
+      h('div.top', {}, h('h3', { style: 'flex:1' }, 'Tutorial'), iconBtn('close', () => s.remove(), 'Close')),
+      h('p.small', {}, 'Each lesson takes a minute or two. Take them in any order. The star is for the bonus goal.'),
+      h('div.stack', {}, LESSONS.map((q, i) => h('button.lesson' + (q === next ? '.next' : ''), { type: 'button', click: () => start(q.id) },
+        h('span.num', {}, String(i + 1)),
+        h('span.grow', {}, h('b', {}, q.name), h('span.small', {}, q.about)),
+        h('span.mark', { 'aria-label': done[q.id] === 2 ? 'Done, with the bonus' : done[q.id] ? 'Done' : 'Not done yet' }, done[q.id] === 2 ? '★' : done[q.id] ? '✓' : '')))),
+    ]);
+    s.classList.add('lessons');
+  }
+
+  // What the title screen offers: the tutorial to someone new, the rest of it to someone part way, or nothing
+  function offer(fresh) {
+    const n = LESSONS.filter(q => finished()[q.id]).length;
+    if (F.prefs.lessonsOff || n === LESSONS.length) return null;
+    if (n) return { label: `Tutorial: ${n} of ${LESSONS.length} done`, click: open };
+    return fresh && !F.prefs.seenTutorial ? { label: 'Play the tutorial', click: () => start(LESSONS[0].id) } : null;
   }
 
   // Dialogs open and close without a refresh of the game screen, so watch for them
-  function watch() { new MutationObserver(() => { if (G.S && G.S.tutorial) update(); }).observe(app(), { childList: true }); }
+  function watch() { new MutationObserver(() => { if (G.S && G.S.tutorial && !busy) update(); }).observe(app(), { childList: true }); }
 
-  T.Tutorial = { start, update, skip, watch, steps: STEPS.length };
+  T.Tutorial = { start, open, update, leave: leaveBox, watch, offer, frame, lessons: LESSONS.length };
 })();

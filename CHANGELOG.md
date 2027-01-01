@@ -1,9 +1,12 @@
 # Changelog
 
-## 2.1.0
+## 2.1.1
 
 This update ties the parts of 2.0 together. Online games need everyone on 2.1.
 
+- A new tutorial: eight short lessons you learn by playing. Each is a small board with a goal and no instructions to
+  tap through. Ask for a hint when you want one, start again as often as you like, and go for the bonus. The old
+  tutorial only told you where to tap.
 - The Grand Mosaic is a second way to win. With three different mosaics standing, lay four keystones around your capital and
   hold them for five turns. Everyone sees you start, and pillaging one keystone sets you back.
 - Every tribe has a mosaic of its own that makes its power stronger, and every capital starts with room for it. Solmere's

@@ -31,7 +31,8 @@ Every source file is a plain script wrapped in a function. They share one global
 
 ### ui
 
-- `tutorial.js`: `T.Tutorial`. The tutorial is a normal game with `S.tutorial` set. Its steps are a list; each looks at the game to decide whether it is done, so the order a player does things in doesn't matter. While it runs, `G.scripted` makes the rival pass its turns, and the scout for the fighting lesson is placed directly in the state, which is the one exception to the rule that only `T.apply` changes a game.
+- `lessons.js`: `T.Lessons`. What is on each tutorial board: a map drawn in letters, its goals, what the coach says about the things you do, how a hint finds the next tap, and how the rival behaves. To add a lesson, add an entry to the list; the comment at the top explains the fields.
+- `tutorial.js`: `T.Tutorial`. Runs the lessons. A lesson is a normal game with its notes in `S.tutorial`. Goals look at the game to decide whether they are done, `G.onEvents` lets the lesson comment on what happened, and `G.scripted` plays the rival's turns. Boards are set up directly in the state, which is the one exception to the rule that only `T.apply` changes a game. Lessons are not saved, apart from the last one, which carries on as a normal game.
 - `replay.js`: `T.Replay`, the small map on the end screen. It draws from `S.hist`, which the engine adds to every turn: the tiles that changed hands and the events worth a caption.
 - `daily.js`: `T.Daily`, the daily map. A day's map, tribe and rivals all come from its date, so there is no server. The game is a normal one with `S.daily` set to the date. Results go in the link as plain text and are checked for shape, not for honesty. Changing the rules, the map generator or the computer players changes what a date produces, so the link carries the version and says when it differs.
 - `updates.js`: `T.Updates`, the app's update popup and check.

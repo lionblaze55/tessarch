@@ -19,7 +19,7 @@ explore, grow, research and outlast the other tribes. A game takes about half an
 - Nine tribes, and each breaks one rule of its own. Naiori build cities on the water, Zephari pack theirs up and move,
   Karrow tunnel between mountains.
 - A daily map, the same for everyone, with a score you can send as a link.
-- A five-minute tutorial for new players. If you know the game, just tap New game.
+- Eight short lessons to learn it by playing. If you know the game, just tap New game.
 - Multiplayer by room code and link over the internet, phone to phone on local Wi-Fi, or by passing one phone around.
 - Mods: new tribes, units, technologies and rules as plain JSON or zip files, plus a tribe creator in the game.
 - Texture packs.

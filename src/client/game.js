@@ -47,6 +47,7 @@
     const u = T.unitsOf(S, p)[0];
     const f = c || u;
     R.resize();
+    if (S.tutorial && T.Tutorial.frame(S)) return;
     if (f) R.centerOn(f.x, f.y, Math.max(0.75, Math.min(1.2, innerWidth / 420)));
   }
   G.focusPlayer = focusPlayer;
@@ -75,6 +76,7 @@
       for (const c of G.net.conns) c.send(msg);
     }
     G.play(r.events);
+    if (G.onEvents) G.onEvents(r.events); // the tutorial listens in
     announceFallen(r.events);
     if (a.k === 'end' || S.over) G.autosave();
     else if (G.seq % 8 === 0) G.autosave();
@@ -109,7 +111,7 @@
     clearTimeout(tickTimer);
     const S = G.S;
     if (!S) return;
-    if (S.over) { G.ui.over(S.over); return; }
+    if (S.over) { if (!S.tutorial) G.ui.over(S.over); return; } // a lesson ends in its own way
     // Rewards waiting for a person on this device, whether it hosts or not
     if (G.isLocal(S.cur)) {
       const c = T.citiesOf(S, S.cur).find(q => q.pending.length);
@@ -167,11 +169,11 @@
   function stripEnabled(m) { const c = { ...m }; delete c.enabled; return c; }
   function saveTitle() {
     const S = G.S, me = S.players[R.viewer];
-    return S.tutorial ? 'Tutorial' : S.daily ? `Daily map, ${T.dailyLabel(S.daily)}, turn ${S.turn + 1}` : `${me.name}, turn ${S.turn + 1}`;
+    return S.tutorial ? 'Your first match' : S.daily ? `Daily map, ${T.dailyLabel(S.daily)}, turn ${S.turn + 1}` : `${me.name}, turn ${S.turn + 1}`;
   }
 
   G.autosave = async function () {
-    if (!G.S) return;
+    if (!G.S || (G.S.tutorial && !G.S.tutorial.match)) return; // lessons are short, and start over
     const snap = G.snapshot();
     const meta = { id: G.gameId, title: snap.title, savedAt: snap.savedAt, size: G.S.size, tribe: G.S.players[R.viewer].tribe, turn: G.S.turn, mode: G.S.mode, over: !!G.S.over || !G.S.players.some(p => p.kind === 'human' && p.alive), players: G.S.players.length };
     await T.Store.set('save:' + G.gameId, snap);

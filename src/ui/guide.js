@@ -9,7 +9,7 @@
     const SKILLS = Object.entries(T.db.skills).map(([k, v]) => h('li', {}, h('b', {}, k[0].toUpperCase() + k.slice(1)), ': ' + v));
     const content = {
       play: [
-        inGame ? null : btn('Play the tutorial', () => T.Tutorial.start(), 'gold'),
+        inGame ? null : btn('Practise in short lessons', () => T.Tutorial.open(), 'gold'),
         h('h3', {}, 'Your turn'),
         h('p', {}, 'Each turn your cities earn tesserae, the gold stones at the top of the screen. Spend them on technology, buildings and units, then tap End turn. Every unit may move and attack once a turn.'),
         h('h3', {}, 'Using the map'),

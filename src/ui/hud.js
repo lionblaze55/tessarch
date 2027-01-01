@@ -426,7 +426,7 @@
   // ---------- The Grand Mosaic ----------
   // A line under the top bar for as long as anyone is building one or has one standing
   function grandStrip(S) {
-    if (!S.grand || S.over) return null;
+    if (!S.grand || S.over || S.tutorial) return null;
     const rows = S.players.map(p => [p, T.grandState(S, p.id)]).filter(([, q]) => q && q.stones.length).map(([p, q]) => {
       const mine = p.id === R.viewer, who = mine ? 'Your' : p.name + "'s";
       const text = q.done && S.mode !== 'renown' ? `${who} Grand Mosaic wins in ${q.left} turn${q.left === 1 ? '' : 's'}` : q.done ? `${who} Grand Mosaic stands` : `${who} Grand Mosaic: ${q.stones.length} of 4 keystones`;
@@ -638,18 +638,18 @@
 
   // ---------- Game menu ----------
   function showGameMenu() {
-    const net = G.net;
+    const net = G.net, lesson = G.S.tutorial && !G.S.tutorial.match;
     const s = sheet([
       h('div.top', {}, h('h3', { style: 'flex:1' }, 'Game menu'), iconBtn('close', () => s.remove(), 'Close')),
       net ? h('p.msg', {}, net.role === 'host' ? `You are hosting. ${net.conns.length} other ${net.conns.length === 1 ? 'player is' : 'players are'} connected.` : 'You are playing on the host’s game.') : null,
-      btn('Export this game to another device', () => { s.remove(); showExport(); }),
+      lesson ? null : btn('Export this game to another device', () => { s.remove(); showExport(); }),
       net && net.role === 'host' && net.code ? btn('Room code and link', () => { s.remove(); UI.showRoom(net); }) : null,
       net && net.role === 'host' && (net.mode === 'direct' || net.mode === 'online') && T.Net.rtcAvailable() ? btn('Invite a returning player', () => { s.remove(); UI.inviteDirect(net, () => {}); }) : null,
-      G.S.tutorial ? btn('Skip tutorial', () => { s.remove(); T.Tutorial.skip(); }) : null,
+      G.S.tutorial ? btn('Leave the lesson', () => { s.remove(); T.Tutorial.leave(); }) : null,
       btn('How to play', () => { s.remove(); UI.showGuide('play', true); }),
       btn('Settings', () => { s.remove(); UI.showSettings(); }),
-      btn('Save and quit to title', async () => { s.remove(); await G.leave(); hideHud(); UI.showMenu(); }),
-      (!net || net.role === 'host') && G.myTurn() ? btn('Resign this tribe', () => confirmBox('Resign?', 'This tribe leaves the game and its cities become free villages.', 'Resign', () => { clearSel(); s.remove(); G.submit({ k: 'resign' }); refresh(); }, true), 'danger') : null,
+      lesson ? null : btn('Save and quit to title', async () => { s.remove(); await G.leave(); hideHud(); UI.showMenu(); }),
+      !lesson && (!net || net.role === 'host') && G.myTurn() ? btn('Resign this tribe', () => confirmBox('Resign?', 'This tribe leaves the game and its cities become free villages.', 'Resign', () => { clearSel(); s.remove(); G.submit({ k: 'resign' }); refresh(); }, true), 'danger') : null,
     ]);
   }
 
@@ -756,5 +756,5 @@
   }
 
 
-  Object.assign(UI, { fallen, selection: () => selection, showGameMenu, enterGame, gameOver, handoff, hideHud, onTap, pickReward, refresh, showTech, turnStart });
+  Object.assign(UI, { clearSel, fallen, selection: () => selection, showGameMenu, enterGame, gameOver, handoff, hideHud, onTap, pickReward, refresh, showTech, turnStart });
 })();
